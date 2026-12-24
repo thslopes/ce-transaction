@@ -34,7 +34,12 @@ func (s *Service) Authenticate(email, password string) (string, *User, error) {
 	if err != nil {
 		return "", nil, err
 	}
-	if user == nil || user.PasswordHash != hashPassword(password) {
+	if user == nil {
+		// Apply the same password derivation cost for unknown accounts.
+		derivePasswordKey(password, make([]byte, passwordSaltSize))
+		return "", nil, ErrInvalidCredentials
+	}
+	if !verifyPassword(user.PasswordHash, password) {
 		return "", nil, ErrInvalidCredentials
 	}
 	if user.Status != StatusActive {

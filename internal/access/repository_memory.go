@@ -1,8 +1,6 @@
 package access
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"strings"
 	"sync"
@@ -34,20 +32,7 @@ func NewMemoryUserRepository(clock func() time.Time, bootstrap BootstrapAdmin) *
 }
 
 func (r *MemoryUserRepository) mustCreateBootstrapAdmin(bootstrap BootstrapAdmin) {
-	now := r.clock().UTC()
-	user := &User{
-		ID:           r.NextID(),
-		Name:         bootstrap.Name,
-		Email:        strings.ToLower(bootstrap.Email),
-		Phone:        bootstrap.Phone,
-		Status:       StatusActive,
-		Profiles:     []string{AdminProfile},
-		CreatedAt:    now,
-		ValidatedAt:  &now,
-		ValidatedBy:  "bootstrap",
-		PasswordHash: hashPassword(bootstrap.Password),
-	}
-	_ = r.Save(user)
+	_ = r.Save(newBootstrapAdmin(r.NextID(), bootstrap, r.clock().UTC()))
 }
 
 func (r *MemoryUserRepository) FindByEmail(email string) (*User, error) {
@@ -92,11 +77,6 @@ func (r *MemoryUserRepository) CreateUserForTest(name, email, phone, password st
 	}
 	_ = r.Save(user)
 	return cloneUser(user)
-}
-
-func hashPassword(password string) string {
-	sum := sha256.Sum256([]byte(password))
-	return hex.EncodeToString(sum[:])
 }
 
 func (r *MemoryUserRepository) List() ([]*User, error) {

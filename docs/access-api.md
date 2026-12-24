@@ -404,6 +404,8 @@ O primeiro slice recomendando para acesso e autenticacao e:
 7. uma chamada com usuario sem perfil `admin` retorna `403 Forbidden`
 ## Execucao local
 
-Exporte `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PHONE` e `ADMIN_PASSWORD` com dados de teste e execute `go run ./cmd/api`. A API escuta em `http://127.0.0.1:3000`. Cada inicio recria o administrador, os dados em memoria e a chave de assinatura. Use apenas credenciais descartaveis. O armazenamento atual de senhas usa SHA-256 sem salt e nao e adequado para producao.
+No primeiro inicio, exporte `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PHONE` e `ADMIN_PASSWORD` e execute `go run ./cmd/api`. A API escuta em `http://127.0.0.1:3000`. O SQLite armazena os usuarios em `ce-transactions.db` por padrao. Use `ACCESS_DB_PATH` para escolher outro arquivo em um diretorio existente.
+
+As variaveis do administrador so sao necessarias para inicializar um banco vazio. Reinicios preservam usuarios, perfis e status. A chave de assinatura e gerada a cada inicio, entao os tokens e links anteriores expiram e devem ser emitidos novamente. O banco armazena hashes PBKDF2-HMAC-SHA-256 com 600.000 iteracoes e um salt aleatorio por senha.
 
 A listagem ordena por ID e pesquisa nome, email e telefone sem distinguir maiusculas. A primeira pagina e 1 e o tamanho padrao e 20. Validar usuario ativo, desativar a propria conta ou reativar usuario sem perfis resulta em HTTP 409.
