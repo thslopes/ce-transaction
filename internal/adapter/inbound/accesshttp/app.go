@@ -1,16 +1,20 @@
-package access
+package accesshttp
 
-import "github.com/gofiber/fiber/v2"
+import (
+	app "ce-transactions/internal/application/access"
+	domain "ce-transactions/internal/domain/access"
+	"github.com/gofiber/fiber/v2"
+)
 
 type Server struct {
-	service *Service
+	service *app.Service
 	app     *fiber.App
 }
 
-func NewServer(service *Service) *Server {
+func NewServer(router *fiber.App, service *app.Service) *Server {
 	server := &Server{
 		service: service,
-		app:     fiber.New(),
+		app:     router,
 	}
 	server.routes()
 	return server
@@ -29,7 +33,7 @@ func (s *Server) routes() {
 	protected.Post("/users/registration-link", s.handleRegistrationLink)
 	admin := protected.Group("/users", requireAdmin)
 	admin.Get("", s.listUsers)
-	admin.Post("/:id/validate", s.changeUser("validate"))
-	admin.Post("/:id/deactivate", s.changeUser("deactivate"))
-	admin.Post("/:id/reactivate", s.changeUser("reactivate"))
+	admin.Post("/:id/validate", s.changeUser(domain.ValidateUser))
+	admin.Post("/:id/deactivate", s.changeUser(domain.DeactivateUser))
+	admin.Post("/:id/reactivate", s.changeUser(domain.ReactivateUser))
 }

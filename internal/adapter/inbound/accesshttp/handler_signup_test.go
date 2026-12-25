@@ -1,6 +1,7 @@
-package access
+package accesshttp
 
 import (
+	app "ce-transactions/internal/application/access"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -106,7 +107,7 @@ func TestSignup(t *testing.T) {
 			case "invalid-signup":
 				body["token"] = "invalid-token"
 			case "expired-signup":
-				token, err := signer.Sign(tokenClaims{Subject: "usr_001", Expiry: time.Date(2026, 9, 23, 11, 59, 0, 0, time.UTC), Purpose: "signup"})
+				token, err := signer.Sign(app.TokenClaims{Subject: "usr_001", Expiry: time.Date(2026, 9, 23, 11, 59, 0, 0, time.UTC), Purpose: "signup"})
 				if err != nil {
 					t.Fatalf("failed to create expired token: %v", err)
 				}

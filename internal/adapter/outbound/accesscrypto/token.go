@@ -1,4 +1,4 @@
-package access
+package accesscrypto
 
 import (
 	"crypto/hmac"
@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"strings"
 	"time"
+
+	app "ce-transactions/internal/application/access"
 )
 
 type tokenClaims struct {
@@ -27,8 +29,8 @@ func NewTokenSigner(secret []byte, clock func() time.Time) *TokenSigner {
 	return &TokenSigner{secret: secret, clock: clock}
 }
 
-func (s *TokenSigner) Sign(claims tokenClaims) (string, error) {
-	payload, err := json.Marshal(claims)
+func (s *TokenSigner) Sign(claims app.TokenClaims) (string, error) {
+	payload, err := json.Marshal(tokenClaims(claims))
 	if err != nil {
 		return "", err
 	}
@@ -37,27 +39,27 @@ func (s *TokenSigner) Sign(claims tokenClaims) (string, error) {
 	return payloadB64 + "." + signature, nil
 }
 
-func (s *TokenSigner) Verify(token string) (tokenClaims, error) {
+func (s *TokenSigner) Verify(token string) (app.TokenClaims, error) {
 	parts := strings.Split(token, ".")
 	if len(parts) != 2 {
-		return tokenClaims{}, ErrInvalidToken
+		return app.TokenClaims{}, app.ErrInvalidToken
 	}
 	payloadB64, signature := parts[0], parts[1]
 	if !hmac.Equal([]byte(signature), []byte(s.sign(payloadB64))) {
-		return tokenClaims{}, ErrInvalidToken
+		return app.TokenClaims{}, app.ErrInvalidToken
 	}
 	payload, err := base64.RawURLEncoding.DecodeString(payloadB64)
 	if err != nil {
-		return tokenClaims{}, ErrInvalidToken
+		return app.TokenClaims{}, app.ErrInvalidToken
 	}
 	var claims tokenClaims
 	if err := json.Unmarshal(payload, &claims); err != nil {
-		return tokenClaims{}, ErrInvalidToken
+		return app.TokenClaims{}, app.ErrInvalidToken
 	}
 	if !claims.Expiry.After(s.clock().UTC()) {
-		return tokenClaims{}, ErrExpiredToken
+		return app.TokenClaims{}, app.ErrExpiredToken
 	}
-	return claims, nil
+	return app.TokenClaims(claims), nil
 }
 
 func (s *TokenSigner) sign(payload string) string {

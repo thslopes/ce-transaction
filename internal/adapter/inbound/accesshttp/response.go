@@ -1,12 +1,13 @@
-package access
+package accesshttp
 
 import (
+	domain "ce-transactions/internal/domain/access"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
 )
 
-func userResponse(user *User) map[string]any {
+func userResponse(user *domain.User) map[string]any {
 	response := map[string]any{
 		"id":       user.ID,
 		"name":     user.Name,
