@@ -10,17 +10,22 @@ import (
 	"testing"
 )
 
-func TestFinancialDependencyBoundaries(t *testing.T) {
+func TestDependencyBoundaries(t *testing.T) {
 	const module = "ce-transactions/internal/"
 	for _, layer := range []struct {
 		name    string
 		dir     string
 		allowed []string
 	}{
-		{"domain", "domain/financial", nil},
-		{"application", "application/financial", []string{module + "domain/financial"}},
-		{"HTTP adapter", "adapter/inbound/financialhttp", []string{
+		{"financial domain", "domain/financial", nil},
+		{"financial application", "application/financial", []string{module + "domain/financial"}},
+		{"financial HTTP adapter", "adapter/inbound/financialhttp", []string{
 			module + "application/financial", module + "domain/financial", "github.com/gofiber/fiber/v2",
+		}},
+		{"access domain", "domain/access", nil},
+		{"access application", "application/access", []string{module + "domain/access"}},
+		{"access HTTP adapter", "adapter/inbound/accesshttp", []string{
+			module + "application/access", module + "domain/access", "github.com/gofiber/fiber/v2",
 		}},
 	} {
 		t.Run(layer.name, func(t *testing.T) {

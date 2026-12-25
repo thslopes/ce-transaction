@@ -1,6 +1,8 @@
-package access
+package accesshttp
 
 import (
+	app "ce-transactions/internal/application/access"
+	domain "ce-transactions/internal/domain/access"
 	"errors"
 
 	"github.com/gofiber/fiber/v2"
@@ -18,27 +20,23 @@ func (s *Server) handleSignup(c *fiber.Ctx) error {
 	if err := c.BodyParser(&request); err != nil {
 		return writeError(c, fiber.StatusBadRequest, "invalid_request", "Request body must be valid JSON")
 	}
-	user, err := s.service.RegisterUser(
-		request.Token,
-		request.Name,
-		request.Email,
-		request.Phone,
-		request.Password,
-		request.PasswordConfirmation,
-	)
+	user, err := s.service.RegisterUser(c.UserContext(), app.Registration(request))
 	if err != nil {
 		switch {
-		case errors.Is(err, ErrInvalidToken):
+		case errors.Is(err, app.ErrInvalidToken):
 			return writeError(c, fiber.StatusUnauthorized, "invalid_token", "Registration token is invalid")
-		case errors.Is(err, ErrExpiredToken):
+		case errors.Is(err, app.ErrExpiredToken):
 			return writeError(c, fiber.StatusUnauthorized, "expired_token", "Registration token is expired")
-		case errors.Is(err, ErrUserAlreadyExists):
+		case errors.Is(err, app.ErrUserAlreadyExists):
 			return writeError(c, fiber.StatusConflict, "conflict", "User already exists")
-		case errors.Is(err, ErrValidation):
+		case errors.Is(err, domain.ErrValidation):
 			return writeError(c, fiber.StatusBadRequest, "validation_error", "Request validation failed")
 		default:
 			return writeError(c, fiber.StatusInternalServerError, "internal_error", "Internal server error")
 		}
 	}
-	return writeJSON(c, fiber.StatusCreated, userResponse(user))
+	response := userResponse(user)
+	// Preserve the signup wire format for an account without assigned profiles.
+	response["profiles"] = nil
+	return writeJSON(c, fiber.StatusCreated, response)
 }

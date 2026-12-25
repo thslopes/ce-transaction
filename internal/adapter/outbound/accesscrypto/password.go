@@ -1,4 +1,4 @@
-package access
+package accesscrypto
 
 import (
 	"crypto/pbkdf2"
@@ -24,13 +24,20 @@ func derivePasswordKey(password string, salt []byte) []byte {
 	return key
 }
 
-func hashPassword(password string) string {
+type Passwords struct{}
+
+func (Passwords) Hash(password string) string {
 	salt := make([]byte, passwordSaltSize)
 	rand.Read(salt)
 	return passwordHashFormat + "$" + base64.RawStdEncoding.EncodeToString(salt) + "$" + base64.RawStdEncoding.EncodeToString(derivePasswordKey(password, salt))
 }
 
-func verifyPassword(stored, password string) bool {
+func (Passwords) VerifyUnknown(password string) {
+	// Apply the same derivation cost for unknown accounts.
+	derivePasswordKey(password, make([]byte, passwordSaltSize))
+}
+
+func (Passwords) Verify(stored, password string) bool {
 	format, rest, ok := strings.Cut(stored, "$")
 	if !ok || format != passwordHashFormat {
 		return false
