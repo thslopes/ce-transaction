@@ -20,7 +20,7 @@ A API de acesso em Go e Fiber ja pode ser executada localmente. Ela cobre o boot
 
 O SQLite preserva contas, perfis, status e dados de validacao entre reinicios. As senhas sao armazenadas como hashes PBKDF2-HMAC-SHA-256 com salt individual. A chave de assinatura e gerada a cada inicio, o que invalida sessoes e links de cadastro anteriores.
 
-Solicitantes podem criar pedidos em BRL com idempotencia, persistencia em SQLite e registro do evento de criacao. A dupla aprovacao, o despacho para executores e a auditoria das demais etapas fazem parte do MVP planejado. A interface web, as notificacoes Firebase, os relatorios e a infraestrutura em GCP tambem estao pendentes.
+Solicitantes podem criar pedidos em BRL com idempotencia, persistencia em SQLite e registro do evento de criacao. A API registra dupla aprovacao ou rejeicao com controle de alcada. A fila de aprovacoes e o despacho para executores fazem parte do MVP planejado. A interface web, as notificacoes Firebase, os relatorios e a infraestrutura em GCP tambem estao pendentes.
 
 ## Como executar localmente
 
@@ -248,7 +248,7 @@ Fallback recomendado para eventos criticos:
 | POST | `/users/{id}/deactivate` | Administrador |
 | POST | `/users/{id}/reactivate` | Administrador |
 
-O endpoint `POST /requests` cria solicitacoes financeiras e exige o perfil `requester` e uma chave de idempotencia. As proximas rotas devem permitir listar e consultar solicitacoes, aprovar, rejeitar, despachar para execucao e consultar relatorios.
+O endpoint `POST /requests` cria solicitacoes financeiras e exige o perfil `requester` e uma chave de idempotencia. Os endpoints `POST /requests/{id}/approve` e `POST /requests/{id}/reject` exigem perfil `approver` e alcada configurada. As proximas rotas devem permitir listar e consultar solicitacoes, despachar para execucao e consultar relatorios.
 
 ## Telas Esperadas no MVP
 
@@ -369,8 +369,8 @@ A solucao deve ser validada com foco em:
 
 ## Proximos Passos
 
-1. Definir as transicoes e os contratos de aprovacao e rejeicao.
-2. Implementar a dupla aprovacao com controle de alcada, auditoria e idempotencia.
+1. Implementar consulta de detalhes e filas de aprovacao e execucao.
+2. Definir e implementar o despacho apos dupla aprovacao.
 3. Detalhar a arquitetura GCP para despacho, notificacoes e relatorios.
 
 ## Documentacao complementar

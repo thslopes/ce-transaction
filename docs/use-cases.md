@@ -8,7 +8,7 @@ Este documento detalha os principais casos de uso do MVP da aplicacao de aprovac
 
 A API implementa o bootstrap do primeiro administrador, UC-00 a UC-05, a consulta do proprio perfil e a reativacao de usuarios. As contas e os dados de validacao persistem no SQLite entre reinicios.
 
-UC-06 ja contempla criacao pela API, idempotencia e registro do evento de criacao. A tela, a selecao de aprovadores e as notificacoes estao pendentes. Os casos UC-07 a UC-13 descrevem o restante do workflow planejado.
+UC-06 ja contempla criacao pela API, idempotencia e registro do evento de criacao. A API ja cobre o registro de aprovacao e rejeicao, o controle de alcada e a consolidacao da dupla aprovacao (UC-07 a UC-09). Telas, filas, notificacoes, despacho e relatorios ainda estao pendentes.
 
 ## Atores
 
@@ -551,14 +551,7 @@ Um administrador ativo pode reativar uma conta desativada por meio de `POST /use
 
 ## Proxima etapa do workflow financeiro
 
-A primeira entrega do workflow deve cobrir os seguintes cenarios.
-
-- usuario autenticado com papel carregado
-- registrar primeira aprovacao valida
-- registrar segunda aprovacao valida
-- consolidar estado final como `approved`
-- impedir aprovacao duplicada
-- impedir aprovacao fora da alcada
+Implementar a consulta de solicitacoes e as filas de trabalho dos aprovadores e executores. O despacho deve ocorrer somente apos a segunda aprovacao valida.
 
 ## Documentacao complementar
 
