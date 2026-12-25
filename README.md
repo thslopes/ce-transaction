@@ -20,7 +20,7 @@ A API de acesso em Go e Fiber ja pode ser executada localmente. Ela cobre o boot
 
 O SQLite preserva contas, perfis, status e dados de validacao entre reinicios. As senhas sao armazenadas como hashes PBKDF2-HMAC-SHA-256 com salt individual. A chave de assinatura e gerada a cada inicio, o que invalida sessoes e links de cadastro anteriores.
 
-Solicitantes podem criar pedidos em BRL com idempotencia, persistencia em SQLite e registro do evento de criacao. A API registra dupla aprovacao ou rejeicao com controle de alcada. A fila de aprovacoes e o despacho para executores fazem parte do MVP planejado. A interface web, as notificacoes Firebase, os relatorios e a infraestrutura em GCP tambem estao pendentes.
+Solicitantes podem criar pedidos em BRL com idempotencia, persistencia em SQLite e registro do evento de criacao. A API registra dupla aprovacao ou rejeicao com controle por perfil. A fila de aprovacoes e o despacho para executores fazem parte do MVP planejado. A interface web, as notificacoes Firebase, os relatorios e a infraestrutura em GCP tambem estao pendentes.
 
 ## Como executar localmente
 
@@ -65,7 +65,7 @@ Os principios obrigatorios do MVP sao:
 
 Recomendacao adicional desde o inicio:
 
-- RBAC por perfil e alcada de aprovacao
+- RBAC por perfil
 
 No MVP, os perfis sao uma propriedade do proprio usuario.
 
@@ -166,14 +166,13 @@ Nao pode:
 
 Pode:
 
-- consultar solicitacoes elegiveis para sua alcada
+- consultar solicitacoes pendentes de aprovacao
 - aprovar
 - rejeitar
 
 Nao pode:
 
 - executar transacoes
-- agir fora de sua alcada
 
 ### Executor
 
@@ -248,7 +247,7 @@ Fallback recomendado para eventos criticos:
 | POST | `/users/{id}/deactivate` | Administrador |
 | POST | `/users/{id}/reactivate` | Administrador |
 
-O endpoint `POST /requests` cria solicitacoes financeiras e exige o perfil `requester` e uma chave de idempotencia. Os endpoints `POST /requests/{id}/approve` e `POST /requests/{id}/reject` exigem perfil `approver` e alcada configurada. As proximas rotas devem permitir listar e consultar solicitacoes, despachar para execucao e consultar relatorios.
+O endpoint `POST /requests` cria solicitacoes financeiras e exige o perfil `requester` e uma chave de idempotencia. Os endpoints `POST /requests/{id}/approve` e `POST /requests/{id}/reject` exigem perfil `approver`. As proximas rotas devem permitir listar e consultar solicitacoes, despachar para execucao e consultar relatorios.
 
 ## Telas Esperadas no MVP
 
@@ -274,7 +273,7 @@ Resumo funcional por tela:
 - Criacao de solicitacao: permitir abertura de nova solicitacao com dados obrigatorios e anexos, quando houver.
 - Listagem: permitir filtro por status, periodo, solicitante e responsavel.
 - Detalhe: mostrar historico, aprovacoes, auditoria e dados completos da solicitacao.
-- Fila de aprovacoes: destacar itens pendentes de decisao dentro da alcada do aprovador.
+- Fila de aprovacoes: destacar itens pendentes de decisao.
 - Fila de execucao: mostrar apenas itens totalmente aprovados e prontos para despacho ou acompanhamento operacional.
 - Relatorios: consolidar volume, tempo medio, pendencias e backlog.
 - Preferencias de notificacao: permitir controle de permissao, dispositivo e fallback de notificacao.
@@ -296,7 +295,6 @@ Controles minimos:
 
 - autenticacao forte
 - autorizacao por papel
-- alcada por valor
 - dupla aprovacao
 - trilha imutavel de auditoria
 - idempotencia
@@ -316,7 +314,6 @@ No MVP, o controle de acesso deve considerar, no minimo:
 - identificador do usuario
 - status `active` ou `inactive`
 - perfis do usuario
-- nivel de alcada, quando aplicavel para aprovacao
 
 ## Estrategia de Validacao
 
@@ -337,7 +334,7 @@ A solucao deve ser validada com foco em:
 - definir fluxo de cadastro e validacao administrativa
 - definir workflow de negocio
 - definir regras de aprovacao
-- definir papeis e alcadas
+- definir papeis de acesso
 - definir eventos auditaveis
 
 ### Fase 2: Base Tecnica

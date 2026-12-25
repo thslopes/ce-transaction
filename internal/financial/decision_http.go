@@ -4,55 +4,46 @@ import (
 	"errors"
 	"slices"
 	"strings"
-	"unicode/utf8"
 
 	"ce-transactions/internal/access"
 	"github.com/gofiber/fiber/v2"
 )
 
-func (s *Store) Approve(limits map[string]int64) fiber.Handler {
-	return s.handleDecision(limits, approveAction)
+func (s *Store) Approve(c *fiber.Ctx) error {
+	return s.handleDecision(c, approveAction)
 }
 
-func (s *Store) Reject(limits map[string]int64) fiber.Handler {
-	return s.handleDecision(limits, rejectAction)
+func (s *Store) Reject(c *fiber.Ctx) error {
+	return s.handleDecision(c, rejectAction)
 }
 
-func (s *Store) handleDecision(limits map[string]int64, action string) fiber.Handler {
-	return func(c *fiber.Ctx) error {
-		user := access.UserFromContext(c.UserContext())
-		if user == nil {
-			return respondError(c, fiber.StatusUnauthorized, "unauthorized", "Authentication required")
+func (s *Store) handleDecision(c *fiber.Ctx, action string) error {
+	user := access.UserFromContext(c.UserContext())
+	if user == nil {
+		return respondError(c, fiber.StatusUnauthorized, "unauthorized", "Authentication required")
+	}
+	if !slices.Contains(user.Profiles, "approver") {
+		return respondError(c, fiber.StatusForbidden, "forbidden", "Approver profile required")
+	}
+	var reason string
+	if action == rejectAction && len(c.Body()) != 0 {
+		var input struct {
+			Reason string `json:"reason"`
 		}
-		limit := limits[user.ID]
-		if !slices.Contains(user.Profiles, "approver") || limit <= 0 {
-			return respondError(c, fiber.StatusForbidden, "forbidden", "Approver profile and configured limit required")
+		if !c.Is("json") || c.BodyParser(&input) != nil {
+			return respondError(c, fiber.StatusBadRequest, "invalid_request", "Request body must be JSON")
 		}
-		var reason string
-		if action == rejectAction {
-			var input struct {
-				Reason string `json:"reason"`
-			}
-			if !c.Is("json") || c.BodyParser(&input) != nil {
-				return respondError(c, fiber.StatusBadRequest, "invalid_request", "Request body must be JSON")
-			}
-			reason = strings.TrimSpace(input.Reason)
-			if reason == "" || utf8.RuneCountInString(reason) > 1000 {
-				return respondError(c, fiber.StatusBadRequest, "validation_error", "Provide a rejection reason up to 1000 characters")
-			}
-		}
-		decision, err := s.Decide(c.Params("id"), user.ID, limit, action, reason)
-		switch {
-		case errors.Is(err, errRequestNotFound):
-			return respondError(c, fiber.StatusNotFound, "not_found", "Request not found")
-		case errors.Is(err, errIneligible):
-			return respondError(c, fiber.StatusForbidden, "forbidden", "Approver is ineligible for this request")
-		case errors.Is(err, errDecisionConflict):
-			return respondError(c, fiber.StatusConflict, "conflict", "Decision conflicts with a recorded decision or the request status")
-		case err != nil:
-			return respondError(c, fiber.StatusInternalServerError, "internal_error", "Cannot record decision")
-		default:
-			return c.JSON(decision)
-		}
+		reason = strings.TrimSpace(input.Reason)
+	}
+	decision, err := s.Decide(c.Params("id"), user.ID, action, reason)
+	switch {
+	case errors.Is(err, errRequestNotFound):
+		return respondError(c, fiber.StatusNotFound, "not_found", "Request not found")
+	case errors.Is(err, errDecisionConflict):
+		return respondError(c, fiber.StatusConflict, "conflict", "Decision conflicts with a recorded decision or the request status")
+	case err != nil:
+		return respondError(c, fiber.StatusInternalServerError, "internal_error", "Cannot record decision")
+	default:
+		return c.JSON(decision)
 	}
 }

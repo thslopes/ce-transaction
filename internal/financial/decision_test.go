@@ -17,45 +17,36 @@ func TestDecisionWorkflow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	decide := func(actor string, limit int64, action, reason string) (Decision, error) {
-		return store.Decide(req.ID, actor, limit, action, reason)
+	decide := func(actor, action, reason string) (Decision, error) {
+		return store.Decide(req.ID, actor, action, reason)
 	}
-	for _, actor := range []string{"owner", "limited"} {
-		limit := int64(99)
-		if actor == "owner" {
-			limit = 100
-		}
-		if _, err := decide(actor, limit, "approve", ""); !errors.Is(err, errIneligible) {
-			t.Fatalf("%s: %v", actor, err)
-		}
-	}
-	first, err := decide("first", 100, "approve", "")
+	first, err := decide("owner", "approve", "")
 	if err != nil || first.Status != "partially_approved" {
 		t.Fatalf("first: %+v %v", first, err)
 	}
-	second, err := decide("second", 101, "approve", "")
+	second, err := decide("second", "approve", "")
 	if err != nil || second.Status != "approved" {
 		t.Fatalf("second: %+v %v", second, err)
 	}
-	replay, err := decide("first", 100, "approve", "")
+	replay, err := decide("owner", "approve", "")
 	if err != nil || replay != first {
 		t.Fatalf("replay: %+v %v", replay, err)
 	}
-	if _, err := decide("third", 101, "reject", "Duplicate invoice"); !errors.Is(err, errDecisionConflict) {
+	if _, err := decide("third", "reject", "Duplicate invoice"); !errors.Is(err, errDecisionConflict) {
 		t.Fatalf("final request: %v", err)
 	}
 	req, _, err = store.Create("owner", "b", input)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := decide("first", 100, "approve", ""); err != nil {
+	if _, err := decide("first", "approve", ""); err != nil {
 		t.Fatal(err)
 	}
-	rejected, err := decide("second", 100, "reject", "Duplicate invoice")
+	rejected, err := decide("second", "reject", "Duplicate invoice")
 	if err != nil || rejected.Status != "rejected" {
 		t.Fatalf("reject: %+v %v", rejected, err)
 	}
-	if _, err := decide("third", 100, "approve", ""); !errors.Is(err, errDecisionConflict) {
+	if _, err := decide("third", "approve", ""); !errors.Is(err, errDecisionConflict) {
 		t.Fatalf("approval after rejection: %v", err)
 	}
 }
@@ -87,7 +78,7 @@ func TestConcurrentApprovals(t *testing.T) {
 	for actor, store := range map[string]*Store{"first": firstStore, "second": secondStore} {
 		go func() {
 			<-start
-			decision, err := store.Decide(request.ID, actor, 100, approveAction, "")
+			decision, err := store.Decide(request.ID, actor, approveAction, "")
 			results <- result{decision, err}
 		}()
 	}

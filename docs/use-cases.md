@@ -8,14 +8,14 @@ Este documento detalha os principais casos de uso do MVP da aplicacao de aprovac
 
 A API implementa o bootstrap do primeiro administrador, UC-00 a UC-05, a consulta do proprio perfil e a reativacao de usuarios. As contas e os dados de validacao persistem no SQLite entre reinicios.
 
-UC-06 ja contempla criacao pela API, idempotencia e registro do evento de criacao. A API ja cobre o registro de aprovacao e rejeicao, o controle de alcada e a consolidacao da dupla aprovacao (UC-07 a UC-09). Telas, filas, notificacoes, despacho e relatorios ainda estao pendentes.
+UC-06 ja contempla criacao pela API, idempotencia e registro do evento de criacao. A API ja cobre o registro de aprovacao e rejeicao, a autorizacao por perfil e a consolidacao da dupla aprovacao (UC-07 a UC-09). Telas, filas, notificacoes, despacho e relatorios ainda estao pendentes.
 
 ## Atores
 
 - Admin: gerencia usuarios, perfis e status de acesso.
 - Candidato: utiliza o link de cadastro para criar sua conta inicial.
 - Solicitante: cria e acompanha solicitacoes.
-- Aprovador: analisa e decide sobre solicitacoes dentro de sua alcada.
+- Aprovador: analisa e decide sobre solicitacoes pendentes de aprovacao.
 - Executor: recebe solicitacoes totalmente aprovadas para processamento operacional.
 - Sistema: aplica regras de negocio, registra auditoria e dispara notificacoes.
 
@@ -23,7 +23,6 @@ UC-06 ja contempla criacao pela API, idempotencia e registro do evento de criaca
 
 - Toda acao relevante deve gerar evento de auditoria.
 - Toda operacao de escrita deve ser idempotente quando aplicavel.
-- Aprovacoes fora da alcada devem ser rejeitadas.
 - Solicitacoes rejeitadas nao podem voltar para aprovadas sem novo fluxo definido.
 - O cadastro do usuario e interno no MVP.
 - O cadastro nao concede acesso automatico ao sistema.
@@ -295,7 +294,7 @@ Permitir que um solicitante abra uma nova solicitacao financeira para posterior 
 - Criacao duplicada com a mesma chave nao gera nova solicitacao.
 - Criacao invalida falha sem persistir estado parcial.
 
-## UC-07 Aprovar Solicitacao Dentro da Alcada
+## UC-07 Aprovar Solicitacao
 
 ### Objetivo
 
@@ -310,21 +309,19 @@ Permitir que um aprovador registre aprovacao valida de uma solicitacao pendente.
 - O usuario esta autenticado.
 - O usuario possui perfil de aprovador.
 - A solicitacao esta em estado aprovavel.
-- O aprovador possui alcada suficiente.
 
 ### Fluxo principal
 
 1. O aprovador acessa sua fila de aprovacoes.
 2. O aprovador abre o detalhe da solicitacao.
 3. O aprovador registra a aprovacao.
-4. O sistema valida alcada, estado atual e duplicidade.
+4. O sistema valida perfil, estado atual e duplicidade.
 5. O sistema registra a aprovacao.
 6. O sistema atualiza o status para `partially_approved` ou `approved`, conforme a quantidade de aprovacoes validas.
 7. O sistema registra evento de auditoria.
 
 ### Fluxos alternativos
 
-- Se o aprovador nao possuir alcada, o sistema rejeita a acao.
 - Se a mesma aprovacao for reenviada, o sistema nao conta a aprovacao duas vezes.
 - Se a solicitacao ja estiver rejeitada ou finalizada, o sistema rejeita a acao.
 
@@ -338,7 +335,6 @@ Permitir que um aprovador registre aprovacao valida de uma solicitacao pendente.
 - Primeira aprovacao valida move para `partially_approved`.
 - Segunda aprovacao valida move para `approved`.
 - Aprovacao duplicada nao altera estado.
-- Aprovacao fora da alcada falha.
 
 ## UC-08 Rejeitar Solicitacao
 
@@ -468,7 +464,7 @@ Permitir que aprovadores visualizem apenas itens relevantes para sua atuacao.
 ### Fluxo principal
 
 1. O aprovador acessa a fila de aprovacoes.
-2. O sistema lista solicitacoes pendentes compativeis com seu perfil e alcada.
+2. O sistema lista solicitacoes pendentes compativeis com seu perfil.
 3. O aprovador filtra ou ordena os itens.
 
 ### Resultado esperado
@@ -477,7 +473,6 @@ Permitir que aprovadores visualizem apenas itens relevantes para sua atuacao.
 
 ### Testes minimos derivados
 
-- Itens fora da alcada nao aparecem na fila.
 - Itens rejeitados ou concluidos nao aparecem como pendentes.
 
 ## UC-12 Consultar Fila de Execucao
@@ -543,7 +538,6 @@ Permitir visibilidade gerencial sobre volume, status e backlog do processo.
 - Toda rota protegida exige usuario interno existente.
 - Toda rota protegida exige `status = active`.
 - Toda rota protegida exige ao menos um perfil compativel com a operacao.
-- Rotas de aprovacao tambem exigem validacao de alcada.
 
 ## Reativar usuario
 

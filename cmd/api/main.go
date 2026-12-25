@@ -2,8 +2,6 @@ package main
 
 import (
 	"crypto/rand"
-	"encoding/json"
-	"errors"
 	"log"
 	"os"
 
@@ -11,28 +9,7 @@ import (
 	"ce-transactions/internal/financial"
 )
 
-func approvalLimits() (map[string]int64, error) {
-	raw := os.Getenv("APPROVAL_LIMITS_BRL_CENTS")
-	if raw == "" {
-		return nil, nil
-	}
-	var limits map[string]int64
-	if err := json.Unmarshal([]byte(raw), &limits); err != nil || limits == nil {
-		return nil, errors.New("APPROVAL_LIMITS_BRL_CENTS must be a JSON object mapping user IDs to positive integer amounts")
-	}
-	for id, limit := range limits {
-		if id == "" || limit <= 0 {
-			return nil, errors.New("each approval limit needs a nonempty user ID and a positive amount")
-		}
-	}
-	return limits, nil
-}
-
 func run() error {
-	limits, err := approvalLimits()
-	if err != nil {
-		return err
-	}
 	path := os.Getenv("ACCESS_DB_PATH")
 	if path == "" {
 		path = "ce-transactions.db"
@@ -67,8 +44,8 @@ func run() error {
 	defer requests.Close()
 	server := access.NewServer(service)
 	server.App().Post("/requests", server.RequireAuthentication, requests.HandleCreate)
-	server.App().Post("/requests/:id/approve", server.RequireAuthentication, requests.Approve(limits))
-	server.App().Post("/requests/:id/reject", server.RequireAuthentication, requests.Reject(limits))
+	server.App().Post("/requests/:id/approve", server.RequireAuthentication, requests.Approve)
+	server.App().Post("/requests/:id/reject", server.RequireAuthentication, requests.Reject)
 	return server.App().Listen("127.0.0.1:3000")
 }
 

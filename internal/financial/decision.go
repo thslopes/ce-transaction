@@ -17,7 +17,6 @@ const (
 )
 
 var (
-	errIneligible       = errors.New("approver is ineligible for this request")
 	errRequestNotFound  = errors.New("financial request not found")
 	errDecisionConflict = errors.New("decision conflicts with a recorded decision or the request status")
 )
@@ -43,24 +42,20 @@ type Decision struct {
 }
 
 // Decide records the decision and updates the request in the same transaction.
-func (s *Store) Decide(requestID, actorID string, limit int64, action, reason string) (Decision, error) {
+func (s *Store) Decide(requestID, actorID string, action, reason string) (Decision, error) {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return Decision{}, err
 	}
 	defer tx.Rollback()
 
-	var requesterID, status string
-	var amount int64
-	err = tx.QueryRow(`SELECT requester_id,status,amount_cents FROM financial_requests WHERE id=?`, requestID).Scan(&requesterID, &status, &amount)
+	var status string
+	err = tx.QueryRow(`SELECT status FROM financial_requests WHERE id=?`, requestID).Scan(&status)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Decision{}, errRequestNotFound
 	}
 	if err != nil {
 		return Decision{}, err
-	}
-	if requesterID == actorID || amount > limit {
-		return Decision{}, errIneligible
 	}
 
 	decision := Decision{RequestID: requestID, ApproverID: actorID}
