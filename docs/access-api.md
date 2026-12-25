@@ -402,3 +402,8 @@ O primeiro slice recomendando para acesso e autenticacao e:
 5. `POST /users/registration-link` aceita esse token e retorna `201 Created`
 6. uma chamada sem token retorna `401 Unauthorized`
 7. uma chamada com usuario sem perfil `admin` retorna `403 Forbidden`
+## Execucao local
+
+Exporte `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PHONE` e `ADMIN_PASSWORD` com dados de teste e execute `go run ./cmd/api`. A API escuta em `http://127.0.0.1:3000`. Cada inicio recria o administrador, os dados em memoria e a chave de assinatura. Use apenas credenciais descartaveis. O armazenamento atual de senhas usa SHA-256 sem salt e nao e adequado para producao.
+
+A listagem ordena por ID e pesquisa nome, email e telefone sem distinguir maiusculas. A primeira pagina e 1 e o tamanho padrao e 20. Validar usuario ativo, desativar a propria conta ou reativar usuario sem perfis resulta em HTTP 409.

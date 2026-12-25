@@ -98,3 +98,28 @@ func hashPassword(password string) string {
 	sum := sha256.Sum256([]byte(password))
 	return hex.EncodeToString(sum[:])
 }
+
+func (r *MemoryUserRepository) List() ([]*User, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	users := make([]*User, 0, len(r.usersByID))
+	for _, u := range r.usersByID {
+		users = append(users, cloneUser(u))
+	}
+	return users, nil
+}
+
+func (r *MemoryUserRepository) Update(id string, change func(*User) error) (*User, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	u := cloneUser(r.usersByID[id])
+	if u == nil {
+		return nil, errNotFound
+	}
+	if err := change(u); err != nil {
+		return nil, err
+	}
+	r.usersByID[id] = u
+	r.usersByMail[u.Email] = u
+	return cloneUser(u), nil
+}
