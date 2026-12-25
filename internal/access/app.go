@@ -24,7 +24,7 @@ func (s *Server) routes() {
 	s.app.Post("/login", s.handleLogin)
 	s.app.Post("/signup", s.handleSignup)
 
-	protected := s.app.Group("", s.authenticate)
+	protected := s.app.Group("", s.RequireAuthentication)
 	protected.Get("/me", s.handleMe)
 	protected.Post("/users/registration-link", s.handleRegistrationLink)
 	admin := protected.Group("/users", requireAdmin)

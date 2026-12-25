@@ -4,11 +4,10 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"net/url"
-	"os"
-	"path/filepath"
 	"strings"
 	"time"
+
+	"ce-transactions/internal/storage"
 
 	"github.com/google/uuid"
 	"modernc.org/sqlite"
@@ -20,24 +19,10 @@ type SQLiteUserRepository struct {
 }
 
 func OpenSQLiteUserRepository(path string) (*SQLiteUserRepository, error) {
-	absolutePath, err := filepath.Abs(path)
+	db, err := storage.OpenSQLite(path)
 	if err != nil {
 		return nil, err
 	}
-	file, err := os.OpenFile(absolutePath, os.O_CREATE|os.O_RDWR, 0600)
-	if err != nil {
-		return nil, err
-	}
-	if err := file.Close(); err != nil {
-		return nil, err
-	}
-
-	location := url.URL{Scheme: "file", Path: absolutePath, RawQuery: "_pragma=busy_timeout(5000)&_txlock=immediate"}
-	db, err := sql.Open("sqlite", location.String())
-	if err != nil {
-		return nil, err
-	}
-	db.SetMaxOpenConns(1)
 	if _, err := db.Exec(`CREATE TABLE IF NOT EXISTS users (
    id TEXT PRIMARY KEY NOT NULL,
    email TEXT NOT NULL UNIQUE,
