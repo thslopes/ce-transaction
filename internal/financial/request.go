@@ -52,7 +52,7 @@ func Open(path string) (*Store, error) {
    actor_id TEXT NOT NULL,
    created_at DATETIME NOT NULL,
    PRIMARY KEY (request_id, event_type)
- );`)
+ );` + decisionSchema)
 	if err != nil {
 		db.Close()
 		return nil, err
@@ -71,7 +71,7 @@ func (s *Store) Create(requesterID, key string, input Input) (Request, bool, err
 
 	now := time.Now().UTC()
 	request := Request{
-		ID: "req_" + uuid.NewString(), RequesterID: requesterID, Status: "pending_approval",
+		ID: "req_" + uuid.NewString(), RequesterID: requesterID, Status: pendingApproval,
 		Currency: "BRL", CreatedAt: now, Input: input,
 	}
 	result, err := tx.Exec(`
@@ -88,9 +88,9 @@ func (s *Store) Create(requesterID, key string, input Input) (Request, bool, err
 	}
 	if inserted == 0 {
 		err = tx.QueryRow(`
-  SELECT id, amount_cents, beneficiary, description, currency, status, created_at
+  SELECT id, amount_cents, beneficiary, description, currency, created_at
   FROM financial_requests WHERE requester_id=? AND idempotency_key=?`, requesterID, key).
-			Scan(&request.ID, &request.AmountCents, &request.Beneficiary, &request.Description, &request.Currency, &request.Status, &request.CreatedAt)
+			Scan(&request.ID, &request.AmountCents, &request.Beneficiary, &request.Description, &request.Currency, &request.CreatedAt)
 		if err != nil {
 			return Request{}, false, err
 		}

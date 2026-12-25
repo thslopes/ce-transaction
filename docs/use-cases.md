@@ -8,14 +8,14 @@ Este documento detalha os principais casos de uso do MVP da aplicacao de aprovac
 
 A API implementa o bootstrap do primeiro administrador, UC-00 a UC-05, a consulta do proprio perfil e a reativacao de usuarios. As contas e os dados de validacao persistem no SQLite entre reinicios.
 
-UC-06 ja contempla criacao pela API, idempotencia e registro do evento de criacao. A tela, a selecao de aprovadores e as notificacoes estao pendentes. Os casos UC-07 a UC-13 descrevem o restante do workflow planejado.
+UC-06 ja contempla criacao pela API, idempotencia e registro do evento de criacao. A API ja cobre o registro de aprovacao e rejeicao com autorizacao por perfil (UC-07 e UC-08). Telas, filas, notificacoes, despacho e relatorios ainda estao pendentes.
 
 ## Atores
 
 - Admin: gerencia usuarios, perfis e status de acesso.
 - Candidato: utiliza o link de cadastro para criar sua conta inicial.
 - Solicitante: cria e acompanha solicitacoes.
-- Aprovador: analisa e decide sobre solicitacoes dentro de sua alcada.
+- Aprovador: analisa e decide sobre solicitacoes pendentes de aprovacao.
 - Executor: recebe solicitacoes totalmente aprovadas para processamento operacional.
 - Sistema: aplica regras de negocio, registra auditoria e dispara notificacoes.
 
@@ -23,7 +23,6 @@ UC-06 ja contempla criacao pela API, idempotencia e registro do evento de criaca
 
 - Toda acao relevante deve gerar evento de auditoria.
 - Toda operacao de escrita deve ser idempotente quando aplicavel.
-- Aprovacoes fora da alcada devem ser rejeitadas.
 - Solicitacoes rejeitadas nao podem voltar para aprovadas sem novo fluxo definido.
 - O cadastro do usuario e interno no MVP.
 - O cadastro nao concede acesso automatico ao sistema.
@@ -295,7 +294,7 @@ Permitir que um solicitante abra uma nova solicitacao financeira para posterior 
 - Criacao duplicada com a mesma chave nao gera nova solicitacao.
 - Criacao invalida falha sem persistir estado parcial.
 
-## UC-07 Aprovar Solicitacao Dentro da Alcada
+## UC-07 Aprovar Solicitacao
 
 ### Objetivo
 
@@ -310,21 +309,19 @@ Permitir que um aprovador registre aprovacao valida de uma solicitacao pendente.
 - O usuario esta autenticado.
 - O usuario possui perfil de aprovador.
 - A solicitacao esta em estado aprovavel.
-- O aprovador possui alcada suficiente.
 
 ### Fluxo principal
 
 1. O aprovador acessa sua fila de aprovacoes.
 2. O aprovador abre o detalhe da solicitacao.
 3. O aprovador registra a aprovacao.
-4. O sistema valida alcada, estado atual e duplicidade.
+4. O sistema valida perfil, estado atual e duplicidade.
 5. O sistema registra a aprovacao.
-6. O sistema atualiza o status para `partially_approved` ou `approved`, conforme a quantidade de aprovacoes validas.
+6. O sistema atualiza o status diretamente para `approved`.
 7. O sistema registra evento de auditoria.
 
 ### Fluxos alternativos
 
-- Se o aprovador nao possuir alcada, o sistema rejeita a acao.
 - Se a mesma aprovacao for reenviada, o sistema nao conta a aprovacao duas vezes.
 - Se a solicitacao ja estiver rejeitada ou finalizada, o sistema rejeita a acao.
 
@@ -335,10 +332,8 @@ Permitir que um aprovador registre aprovacao valida de uma solicitacao pendente.
 
 ### Testes minimos derivados
 
-- Primeira aprovacao valida move para `partially_approved`.
-- Segunda aprovacao valida move para `approved`.
+- Uma aprovacao valida move para `approved`.
 - Aprovacao duplicada nao altera estado.
-- Aprovacao fora da alcada falha.
 
 ## UC-08 Rejeitar Solicitacao
 
@@ -378,43 +373,6 @@ Permitir que um aprovador rejeite uma solicitacao dentro de sua responsabilidade
 
 - Rejeicao valida move para `rejected`.
 - Solicitacao rejeitada nao aceita nova aprovacao.
-
-## UC-09 Consolidar Dupla Aprovacao
-
-### Objetivo
-
-Garantir que a solicitacao so seja considerada aprovada apos cumprir a regra de dupla aprovacao.
-
-### Ator principal
-
-- Sistema
-
-### Pre-condicoes
-
-- Existe uma solicitacao com aprovacoes registradas.
-- A regra de dupla aprovacao esta ativa para o fluxo.
-
-### Fluxo principal
-
-1. O sistema avalia a quantidade de aprovacoes validas.
-2. O sistema verifica se as aprovacoes atendem as regras configuradas.
-3. O sistema mantem `partially_approved` enquanto faltar aprovacao valida.
-4. O sistema muda para `approved` quando a regra for satisfeita.
-5. O sistema registra evento de auditoria de consolidacao.
-
-### Fluxos alternativos
-
-- Se houver rejeicao previa, a consolidacao nao ocorre.
-- Se uma aprovacao for invalida, ela nao entra no calculo.
-
-### Resultado esperado
-
-- Nenhuma solicitacao e aprovada antes da segunda aprovacao valida.
-
-### Testes minimos derivados
-
-- Uma unica aprovacao nao aprova a solicitacao.
-- Duas aprovacoes validas aprovam a solicitacao.
 
 ## UC-10 Enviar Solicitacao Aprovada para Execucao
 
@@ -468,7 +426,7 @@ Permitir que aprovadores visualizem apenas itens relevantes para sua atuacao.
 ### Fluxo principal
 
 1. O aprovador acessa a fila de aprovacoes.
-2. O sistema lista solicitacoes pendentes compativeis com seu perfil e alcada.
+2. O sistema lista solicitacoes pendentes compativeis com seu perfil.
 3. O aprovador filtra ou ordena os itens.
 
 ### Resultado esperado
@@ -477,7 +435,6 @@ Permitir que aprovadores visualizem apenas itens relevantes para sua atuacao.
 
 ### Testes minimos derivados
 
-- Itens fora da alcada nao aparecem na fila.
 - Itens rejeitados ou concluidos nao aparecem como pendentes.
 
 ## UC-12 Consultar Fila de Execucao
@@ -543,7 +500,6 @@ Permitir visibilidade gerencial sobre volume, status e backlog do processo.
 - Toda rota protegida exige usuario interno existente.
 - Toda rota protegida exige `status = active`.
 - Toda rota protegida exige ao menos um perfil compativel com a operacao.
-- Rotas de aprovacao tambem exigem validacao de alcada.
 
 ## Reativar usuario
 
@@ -551,14 +507,7 @@ Um administrador ativo pode reativar uma conta desativada por meio de `POST /use
 
 ## Proxima etapa do workflow financeiro
 
-A primeira entrega do workflow deve cobrir os seguintes cenarios.
-
-- usuario autenticado com papel carregado
-- registrar primeira aprovacao valida
-- registrar segunda aprovacao valida
-- consolidar estado final como `approved`
-- impedir aprovacao duplicada
-- impedir aprovacao fora da alcada
+Implementar a consulta de solicitacoes e as filas de trabalho dos aprovadores e executores. O despacho deve ocorrer somente apos uma aprovacao valida.
 
 ## Documentacao complementar
 

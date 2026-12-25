@@ -44,6 +44,8 @@ func run() error {
 	defer requests.Close()
 	server := access.NewServer(service)
 	server.App().Post("/requests", server.RequireAuthentication, requests.HandleCreate)
+	server.App().Post("/requests/:id/approve", server.RequireAuthentication, requests.Approve)
+	server.App().Post("/requests/:id/reject", server.RequireAuthentication, requests.Reject)
 	return server.App().Listen("127.0.0.1:3000")
 }
 

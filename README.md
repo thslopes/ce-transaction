@@ -20,7 +20,7 @@ A API de acesso em Go e Fiber ja pode ser executada localmente. Ela cobre o boot
 
 O SQLite preserva contas, perfis, status e dados de validacao entre reinicios. As senhas sao armazenadas como hashes PBKDF2-HMAC-SHA-256 com salt individual. A chave de assinatura e gerada a cada inicio, o que invalida sessoes e links de cadastro anteriores.
 
-Solicitantes podem criar pedidos em BRL com idempotencia, persistencia em SQLite e registro do evento de criacao. A dupla aprovacao, o despacho para executores e a auditoria das demais etapas fazem parte do MVP planejado. A interface web, as notificacoes Firebase, os relatorios e a infraestrutura em GCP tambem estao pendentes.
+Solicitantes podem criar pedidos em BRL com idempotencia, persistencia em SQLite e registro do evento de criacao. A API registra aprovacao ou rejeicao com controle por perfil. A fila de aprovacoes e o despacho para executores fazem parte do MVP planejado. A interface web, as notificacoes Firebase, os relatorios e a infraestrutura em GCP tambem estao pendentes.
 
 ## Como executar localmente
 
@@ -58,14 +58,13 @@ Os principios obrigatorios do MVP sao:
 
 - simplicidade operacional
 - seguranca por padrao
-- dupla aprovacao
 - trilha completa de auditoria
 - idempotencia em operacoes criticas
 - relatorios gerenciais basicos
 
 Recomendacao adicional desde o inicio:
 
-- RBAC por perfil e alcada de aprovacao
+- RBAC por perfil
 
 No MVP, os perfis sao uma propriedade do proprio usuario.
 
@@ -77,9 +76,9 @@ Incluido no MVP:
 - cadastro interno de usuarios por link temporario
 - validacao administrativa de usuarios
 - criacao de solicitacoes financeiras
-- fluxo de aprovacao com dois aprovadores
+- fluxo de aprovacao
 - rejeicao de solicitacoes
-- despacho para executores apos aprovacao completa
+- despacho para executores apos aprovacao
 - notificacoes web com Firebase
 - endpoints de relatorio de status e operacao
 - auditoria de eventos do processo
@@ -166,14 +165,13 @@ Nao pode:
 
 Pode:
 
-- consultar solicitacoes elegiveis para sua alcada
+- consultar solicitacoes pendentes de aprovacao
 - aprovar
 - rejeitar
 
 Nao pode:
 
 - executar transacoes
-- agir fora de sua alcada
 
 ### Executor
 
@@ -193,7 +191,6 @@ Estados minimos recomendados:
 
 - draft
 - pending_approval
-- partially_approved
 - approved
 - rejected
 - dispatched
@@ -205,7 +202,6 @@ Eventos minimos recomendados:
 - ApprovalRequested
 - ApprovalGranted
 - ApprovalRejected
-- FullyApproved
 - ExecutionDispatched
 - NotificationFailed
 
@@ -248,7 +244,7 @@ Fallback recomendado para eventos criticos:
 | POST | `/users/{id}/deactivate` | Administrador |
 | POST | `/users/{id}/reactivate` | Administrador |
 
-O endpoint `POST /requests` cria solicitacoes financeiras e exige o perfil `requester` e uma chave de idempotencia. As proximas rotas devem permitir listar e consultar solicitacoes, aprovar, rejeitar, despachar para execucao e consultar relatorios.
+O endpoint `POST /requests` cria solicitacoes financeiras e exige o perfil `requester` e uma chave de idempotencia. Os endpoints `POST /requests/{id}/approve` e `POST /requests/{id}/reject` exigem perfil `approver`. As proximas rotas devem permitir listar e consultar solicitacoes, despachar para execucao e consultar relatorios.
 
 ## Telas Esperadas no MVP
 
@@ -274,7 +270,7 @@ Resumo funcional por tela:
 - Criacao de solicitacao: permitir abertura de nova solicitacao com dados obrigatorios e anexos, quando houver.
 - Listagem: permitir filtro por status, periodo, solicitante e responsavel.
 - Detalhe: mostrar historico, aprovacoes, auditoria e dados completos da solicitacao.
-- Fila de aprovacoes: destacar itens pendentes de decisao dentro da alcada do aprovador.
+- Fila de aprovacoes: destacar itens pendentes de decisao.
 - Fila de execucao: mostrar apenas itens totalmente aprovados e prontos para despacho ou acompanhamento operacional.
 - Relatorios: consolidar volume, tempo medio, pendencias e backlog.
 - Preferencias de notificacao: permitir controle de permissao, dispositivo e fallback de notificacao.
@@ -296,8 +292,6 @@ Controles minimos:
 
 - autenticacao forte
 - autorizacao por papel
-- alcada por valor
-- dupla aprovacao
 - trilha imutavel de auditoria
 - idempotencia
 - protecao contra replay
@@ -316,17 +310,15 @@ No MVP, o controle de acesso deve considerar, no minimo:
 - identificador do usuario
 - status `active` ou `inactive`
 - perfis do usuario
-- nivel de alcada, quando aplicavel para aprovacao
 
 ## Estrategia de Validacao
 
 A solucao deve ser validada com foco em:
 
 - transicoes corretas de estado
-- dupla aprovacao
 - prevencao de duplicidade
 - autorizacao por papel
-- despacho apenas apos aprovacao completa
+- despacho apenas apos aprovacao
 - retentativas em falhas de notificacao
 - rastreabilidade completa para auditoria
 
@@ -337,7 +329,7 @@ A solucao deve ser validada com foco em:
 - definir fluxo de cadastro e validacao administrativa
 - definir workflow de negocio
 - definir regras de aprovacao
-- definir papeis e alcadas
+- definir papeis de acesso
 - definir eventos auditaveis
 
 ### Fase 2: Base Tecnica
@@ -351,7 +343,7 @@ A solucao deve ser validada com foco em:
 
 - implementar endpoints principais
 - implementar estados e transicoes
-- implementar dupla aprovacao
+- implementar aprovacao e rejeicao
 - implementar idempotencia
 
 ### Fase 4: Notificacao e Relatorios
@@ -369,8 +361,8 @@ A solucao deve ser validada com foco em:
 
 ## Proximos Passos
 
-1. Definir as transicoes e os contratos de aprovacao e rejeicao.
-2. Implementar a dupla aprovacao com controle de alcada, auditoria e idempotencia.
+1. Implementar consulta de detalhes e filas de aprovacao e execucao.
+2. Definir e implementar o despacho apos aprovacao.
 3. Detalhar a arquitetura GCP para despacho, notificacoes e relatorios.
 
 ## Documentacao complementar
