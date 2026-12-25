@@ -6,6 +6,7 @@ import (
 	"os"
 
 	"ce-transactions/internal/access"
+	"ce-transactions/internal/financial"
 )
 
 func run() error {
@@ -36,7 +37,14 @@ func run() error {
 	rand.Read(secret)
 	signer := access.NewTokenSigner(secret, nil)
 	service := access.NewService(repo, signer, "http://127.0.0.1:3000", nil)
-	return access.NewServer(service).App().Listen("127.0.0.1:3000")
+	requests, err := financial.Open(path)
+	if err != nil {
+		return err
+	}
+	defer requests.Close()
+	server := access.NewServer(service)
+	server.App().Post("/requests", server.RequireAuthentication, requests.HandleCreate)
+	return server.App().Listen("127.0.0.1:3000")
 }
 
 func main() {

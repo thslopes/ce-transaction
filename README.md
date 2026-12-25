@@ -20,7 +20,7 @@ A API de acesso em Go e Fiber ja pode ser executada localmente. Ela cobre o boot
 
 O SQLite preserva contas, perfis, status e dados de validacao entre reinicios. As senhas sao armazenadas como hashes PBKDF2-HMAC-SHA-256 com salt individual. A chave de assinatura e gerada a cada inicio, o que invalida sessoes e links de cadastro anteriores.
 
-O fluxo financeiro, a dupla aprovacao, o despacho para executores, a auditoria de eventos e a idempotencia fazem parte do MVP planejado. A interface web, as notificacoes Firebase, os relatorios e a infraestrutura em GCP tambem estao pendentes.
+Solicitantes podem criar pedidos em BRL com idempotencia, persistencia em SQLite e registro do evento de criacao. A dupla aprovacao, o despacho para executores e a auditoria das demais etapas fazem parte do MVP planejado. A interface web, as notificacoes Firebase, os relatorios e a infraestrutura em GCP tambem estao pendentes.
 
 ## Como executar localmente
 
@@ -248,7 +248,7 @@ Fallback recomendado para eventos criticos:
 | POST | `/users/{id}/deactivate` | Administrador |
 | POST | `/users/{id}/reactivate` | Administrador |
 
-As rotas do workflow financeiro ainda precisam ser implementadas. O escopo inclui criar, listar e consultar solicitacoes, aprovar, rejeitar, despachar para execucao e consultar relatorios. As operacoes de escrita do workflow devem verificar autenticacao, autorizacao e idempotencia.
+O endpoint `POST /requests` cria solicitacoes financeiras e exige o perfil `requester` e uma chave de idempotencia. As proximas rotas devem permitir listar e consultar solicitacoes, aprovar, rejeitar, despachar para execucao e consultar relatorios.
 
 ## Telas Esperadas no MVP
 
@@ -369,12 +369,12 @@ A solucao deve ser validada com foco em:
 
 ## Proximos Passos
 
-1. Definir o modelo de solicitacao, seus estados e as transicoes de aprovacao e rejeicao.
-2. Definir os contratos da API e dos eventos do workflow, incluindo auditoria e idempotencia.
-3. Implementar a criacao de solicitacoes e a dupla aprovacao com controle de alcada.
-4. Detalhar a arquitetura GCP para despacho, notificacoes e relatorios.
+1. Definir as transicoes e os contratos de aprovacao e rejeicao.
+2. Implementar a dupla aprovacao com controle de alcada, auditoria e idempotencia.
+3. Detalhar a arquitetura GCP para despacho, notificacoes e relatorios.
 
 ## Documentacao complementar
 
 - [Casos de uso do MVP](docs/use-cases.md)
 - [Contratos da API de acesso e administracao](docs/access-api.md)
+- [API de solicitacoes financeiras](docs/financial-api.md)
