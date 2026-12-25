@@ -7,10 +7,9 @@ import (
 )
 
 const (
-	pendingApproval   = "pending_approval"
-	partiallyApproved = "partially_approved"
-	approved          = "approved"
-	rejected          = "rejected"
+	pendingApproval = "pending_approval"
+	approved        = "approved"
+	rejected        = "rejected"
 
 	approveAction = "approve"
 	rejectAction  = "reject"
@@ -71,23 +70,24 @@ func (s *Store) Decide(requestID, actorID string, action, reason string) (Decisi
 		return Decision{}, err
 	}
 
-	if status != pendingApproval && status != partiallyApproved {
+	if status != pendingApproval {
 		return Decision{}, errDecisionConflict
 	}
 	decision.Action = action
 	decision.Reason = reason
 	decision.CreatedAt = time.Now().UTC()
+	var eventType string
 	switch action {
 	case rejectAction:
 		decision.Status = rejected
+		eventType = "ApprovalRejected"
 	case approveAction:
-		decision.Status = partiallyApproved
-		if status == partiallyApproved {
-			decision.Status = approved
-		}
+		decision.Status = approved
+		eventType = "ApprovalGranted"
 	default:
 		return Decision{}, errDecisionConflict
 	}
+
 	if _, err := tx.Exec(`INSERT INTO financial_request_decisions
  (request_id,actor_id,action,reason,resulting_status,created_at) VALUES (?,?,?,?,?,?)`,
 		requestID, actorID, action, reason, decision.Status, decision.CreatedAt); err != nil {
@@ -96,12 +96,9 @@ func (s *Store) Decide(requestID, actorID string, action, reason string) (Decisi
 	if _, err := tx.Exec(`UPDATE financial_requests SET status=? WHERE id=?`, decision.Status, requestID); err != nil {
 		return Decision{}, err
 	}
-	// Each decision is itself an audit record. Consolidation is a separate event.
-	if decision.Status == approved {
-		if _, err := tx.Exec(`INSERT INTO financial_request_events (request_id,event_type,actor_id,created_at) VALUES (?,'FullyApproved',?,?)`,
-			requestID, actorID, decision.CreatedAt); err != nil {
-			return Decision{}, err
-		}
+	if _, err := tx.Exec(`INSERT INTO financial_request_events (request_id,event_type,actor_id,created_at) VALUES (?,?,?,?)`,
+		requestID, eventType, actorID, decision.CreatedAt); err != nil {
+		return Decision{}, err
 	}
 	if err := tx.Commit(); err != nil {
 		return Decision{}, err

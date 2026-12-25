@@ -32,8 +32,8 @@ Use `POST /requests/{id}/approve` para aprovar, sem corpo. Use `POST /requests/{
 
 Para decidir, o usuario precisa estar ativo e ter o perfil `approver`.
 
-A primeira aprovacao move a solicitacao para `partially_approved`. A segunda, registrada por outro aprovador elegivel, move para `approved`. Qualquer aprovador elegivel que ainda nao tenha decidido pode rejeitar uma solicitacao em `pending_approval` ou `partially_approved`. Aprovacao completa e rejeicao encerram a fase de decisoes.
+Uma decisao em `pending_approval` move a solicitacao diretamente para `approved` ou `rejected`. A decisao encerra a fase de aprovacao.
 
-A resposta HTTP 200 inclui `request_id`, `approver_id`, `action`, `status`, `created_at` e `reason` quando informado. Cada aprovador pode registrar uma unica decisao por solicitacao. Repetir a mesma decisao retorna o resultado original, incluindo o status registrado naquele momento. Uma tentativa de alterar a decisao ou decidir uma solicitacao finalizada retorna HTTP 409. A API retorna HTTP 403 se faltar permissao e HTTP 404 se a solicitacao nao existir.
+A resposta HTTP 200 inclui `request_id`, `approver_id`, `action`, `status`, `created_at` e `reason` quando informado. Cada solicitacao recebe uma unica decisao. Repetir a mesma decisao retorna o resultado original, incluindo o status registrado naquele momento. Uma tentativa de alterar a decisao ou decidir uma solicitacao finalizada retorna HTTP 409. A API retorna HTTP 403 se faltar permissao e HTTP 404 se a solicitacao nao existir.
 
-O SQLite registra a decisao e a mudanca de status na mesma transacao. A segunda aprovacao tambem grava o evento `FullyApproved`.
+O SQLite registra a decisao e a mudanca de status na mesma transacao. A transacao tambem grava o evento `ApprovalGranted` ou `ApprovalRejected`.

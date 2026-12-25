@@ -20,7 +20,7 @@ A API de acesso em Go e Fiber ja pode ser executada localmente. Ela cobre o boot
 
 O SQLite preserva contas, perfis, status e dados de validacao entre reinicios. As senhas sao armazenadas como hashes PBKDF2-HMAC-SHA-256 com salt individual. A chave de assinatura e gerada a cada inicio, o que invalida sessoes e links de cadastro anteriores.
 
-Solicitantes podem criar pedidos em BRL com idempotencia, persistencia em SQLite e registro do evento de criacao. A API registra dupla aprovacao ou rejeicao com controle por perfil. A fila de aprovacoes e o despacho para executores fazem parte do MVP planejado. A interface web, as notificacoes Firebase, os relatorios e a infraestrutura em GCP tambem estao pendentes.
+Solicitantes podem criar pedidos em BRL com idempotencia, persistencia em SQLite e registro do evento de criacao. A API registra aprovacao ou rejeicao com controle por perfil. A fila de aprovacoes e o despacho para executores fazem parte do MVP planejado. A interface web, as notificacoes Firebase, os relatorios e a infraestrutura em GCP tambem estao pendentes.
 
 ## Como executar localmente
 
@@ -58,7 +58,6 @@ Os principios obrigatorios do MVP sao:
 
 - simplicidade operacional
 - seguranca por padrao
-- dupla aprovacao
 - trilha completa de auditoria
 - idempotencia em operacoes criticas
 - relatorios gerenciais basicos
@@ -77,9 +76,9 @@ Incluido no MVP:
 - cadastro interno de usuarios por link temporario
 - validacao administrativa de usuarios
 - criacao de solicitacoes financeiras
-- fluxo de aprovacao com dois aprovadores
+- fluxo de aprovacao
 - rejeicao de solicitacoes
-- despacho para executores apos aprovacao completa
+- despacho para executores apos aprovacao
 - notificacoes web com Firebase
 - endpoints de relatorio de status e operacao
 - auditoria de eventos do processo
@@ -192,7 +191,6 @@ Estados minimos recomendados:
 
 - draft
 - pending_approval
-- partially_approved
 - approved
 - rejected
 - dispatched
@@ -204,7 +202,6 @@ Eventos minimos recomendados:
 - ApprovalRequested
 - ApprovalGranted
 - ApprovalRejected
-- FullyApproved
 - ExecutionDispatched
 - NotificationFailed
 
@@ -295,7 +292,6 @@ Controles minimos:
 
 - autenticacao forte
 - autorizacao por papel
-- dupla aprovacao
 - trilha imutavel de auditoria
 - idempotencia
 - protecao contra replay
@@ -320,10 +316,9 @@ No MVP, o controle de acesso deve considerar, no minimo:
 A solucao deve ser validada com foco em:
 
 - transicoes corretas de estado
-- dupla aprovacao
 - prevencao de duplicidade
 - autorizacao por papel
-- despacho apenas apos aprovacao completa
+- despacho apenas apos aprovacao
 - retentativas em falhas de notificacao
 - rastreabilidade completa para auditoria
 
@@ -348,7 +343,7 @@ A solucao deve ser validada com foco em:
 
 - implementar endpoints principais
 - implementar estados e transicoes
-- implementar dupla aprovacao
+- implementar aprovacao e rejeicao
 - implementar idempotencia
 
 ### Fase 4: Notificacao e Relatorios
@@ -367,7 +362,7 @@ A solucao deve ser validada com foco em:
 ## Proximos Passos
 
 1. Implementar consulta de detalhes e filas de aprovacao e execucao.
-2. Definir e implementar o despacho apos dupla aprovacao.
+2. Definir e implementar o despacho apos aprovacao.
 3. Detalhar a arquitetura GCP para despacho, notificacoes e relatorios.
 
 ## Documentacao complementar

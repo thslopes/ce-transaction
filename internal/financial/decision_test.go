@@ -21,12 +21,11 @@ func TestDecisionWorkflow(t *testing.T) {
 		return store.Decide(req.ID, actor, action, reason)
 	}
 	first, err := decide("owner", "approve", "")
-	if err != nil || first.Status != "partially_approved" {
+	if err != nil || first.Status != approved {
 		t.Fatalf("first: %+v %v", first, err)
 	}
-	second, err := decide("second", "approve", "")
-	if err != nil || second.Status != "approved" {
-		t.Fatalf("second: %+v %v", second, err)
+	if _, err := decide("second", "approve", ""); !errors.Is(err, errDecisionConflict) {
+		t.Fatalf("already approved: %v", err)
 	}
 	replay, err := decide("owner", "approve", "")
 	if err != nil || replay != first {
@@ -37,9 +36,6 @@ func TestDecisionWorkflow(t *testing.T) {
 	}
 	req, _, err = store.Create("owner", "b", input)
 	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := decide("first", "approve", ""); err != nil {
 		t.Fatal(err)
 	}
 	rejected, err := decide("second", "reject", "Duplicate invoice")
@@ -83,20 +79,24 @@ func TestConcurrentApprovals(t *testing.T) {
 		}()
 	}
 	close(start)
-	statuses := map[string]int{}
+	var approvals, conflicts int
 	for range 2 {
 		result := <-results
-		if result.err != nil {
-			t.Fatal(result.err)
+		switch {
+		case errors.Is(result.err, errDecisionConflict):
+			conflicts++
+		case result.err == nil && result.decision.Status == approved:
+			approvals++
+		default:
+			t.Fatalf("concurrent decision: %+v %v", result.decision, result.err)
 		}
-		statuses[result.decision.Status]++
 	}
-	if statuses[approved] != 1 || statuses[partiallyApproved] != 1 {
-		t.Fatalf("approval statuses: %v", statuses)
+	if approvals != 1 || conflicts != 1 {
+		t.Fatalf("got %d approvals and %d conflicts", approvals, conflicts)
 	}
 	var events int
-	if err := firstStore.db.QueryRow("SELECT count(*) FROM financial_request_events WHERE request_id=? AND event_type='FullyApproved'", request.ID).Scan(&events); err != nil || events != 1 {
-		t.Fatalf("consolidation events: %d, %v", events, err)
+	if err := firstStore.db.QueryRow("SELECT count(*) FROM financial_request_events WHERE request_id=? AND event_type='ApprovalGranted'", request.ID).Scan(&events); err != nil || events != 1 {
+		t.Fatalf("approval events: %d, %v", events, err)
 	}
 	replay, created, err := firstStore.Create("owner", "create", input)
 	if err != nil || created || replay != request {

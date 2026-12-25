@@ -8,7 +8,7 @@ Este documento detalha os principais casos de uso do MVP da aplicacao de aprovac
 
 A API implementa o bootstrap do primeiro administrador, UC-00 a UC-05, a consulta do proprio perfil e a reativacao de usuarios. As contas e os dados de validacao persistem no SQLite entre reinicios.
 
-UC-06 ja contempla criacao pela API, idempotencia e registro do evento de criacao. A API ja cobre o registro de aprovacao e rejeicao, a autorizacao por perfil e a consolidacao da dupla aprovacao (UC-07 a UC-09). Telas, filas, notificacoes, despacho e relatorios ainda estao pendentes.
+UC-06 ja contempla criacao pela API, idempotencia e registro do evento de criacao. A API ja cobre o registro de aprovacao e rejeicao com autorizacao por perfil (UC-07 e UC-08). Telas, filas, notificacoes, despacho e relatorios ainda estao pendentes.
 
 ## Atores
 
@@ -317,7 +317,7 @@ Permitir que um aprovador registre aprovacao valida de uma solicitacao pendente.
 3. O aprovador registra a aprovacao.
 4. O sistema valida perfil, estado atual e duplicidade.
 5. O sistema registra a aprovacao.
-6. O sistema atualiza o status para `partially_approved` ou `approved`, conforme a quantidade de aprovacoes validas.
+6. O sistema atualiza o status diretamente para `approved`.
 7. O sistema registra evento de auditoria.
 
 ### Fluxos alternativos
@@ -332,8 +332,7 @@ Permitir que um aprovador registre aprovacao valida de uma solicitacao pendente.
 
 ### Testes minimos derivados
 
-- Primeira aprovacao valida move para `partially_approved`.
-- Segunda aprovacao valida move para `approved`.
+- Uma aprovacao valida move para `approved`.
 - Aprovacao duplicada nao altera estado.
 
 ## UC-08 Rejeitar Solicitacao
@@ -374,43 +373,6 @@ Permitir que um aprovador rejeite uma solicitacao dentro de sua responsabilidade
 
 - Rejeicao valida move para `rejected`.
 - Solicitacao rejeitada nao aceita nova aprovacao.
-
-## UC-09 Consolidar Dupla Aprovacao
-
-### Objetivo
-
-Garantir que a solicitacao so seja considerada aprovada apos cumprir a regra de dupla aprovacao.
-
-### Ator principal
-
-- Sistema
-
-### Pre-condicoes
-
-- Existe uma solicitacao com aprovacoes registradas.
-- A regra de dupla aprovacao esta ativa para o fluxo.
-
-### Fluxo principal
-
-1. O sistema avalia a quantidade de aprovacoes validas.
-2. O sistema verifica se as aprovacoes atendem as regras configuradas.
-3. O sistema mantem `partially_approved` enquanto faltar aprovacao valida.
-4. O sistema muda para `approved` quando a regra for satisfeita.
-5. O sistema registra evento de auditoria de consolidacao.
-
-### Fluxos alternativos
-
-- Se houver rejeicao previa, a consolidacao nao ocorre.
-- Se uma aprovacao for invalida, ela nao entra no calculo.
-
-### Resultado esperado
-
-- Nenhuma solicitacao e aprovada antes da segunda aprovacao valida.
-
-### Testes minimos derivados
-
-- Uma unica aprovacao nao aprova a solicitacao.
-- Duas aprovacoes validas aprovam a solicitacao.
 
 ## UC-10 Enviar Solicitacao Aprovada para Execucao
 
@@ -545,7 +507,7 @@ Um administrador ativo pode reativar uma conta desativada por meio de `POST /use
 
 ## Proxima etapa do workflow financeiro
 
-Implementar a consulta de solicitacoes e as filas de trabalho dos aprovadores e executores. O despacho deve ocorrer somente apos a segunda aprovacao valida.
+Implementar a consulta de solicitacoes e as filas de trabalho dos aprovadores e executores. O despacho deve ocorrer somente apos uma aprovacao valida.
 
 ## Documentacao complementar
 
