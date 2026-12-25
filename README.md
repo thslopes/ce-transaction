@@ -14,6 +14,30 @@ O sistema tambem possui um perfil administrativo para gerenciar o ciclo de acess
 
 No MVP, a aplicacao nao executa a transacao financeira em si. Ela recebe a solicitacao, conduz o fluxo de aprovacao, registra auditoria, notifica os envolvidos e despacha a solicitacao aprovada para o grupo executor.
 
+## Estado atual
+
+A API de acesso em Go e Fiber ja pode ser executada localmente. Ela cobre o bootstrap do primeiro administrador, o cadastro por link temporario, o login e a administracao de contas. Usuarios novos ficam inativos ate um administrador atribuir perfis e validar a conta.
+
+O SQLite preserva contas, perfis, status e dados de validacao entre reinicios. As senhas sao armazenadas como hashes PBKDF2-HMAC-SHA-256 com salt individual. A chave de assinatura e gerada a cada inicio, o que invalida sessoes e links de cadastro anteriores.
+
+O fluxo financeiro, a dupla aprovacao, o despacho para executores, a auditoria de eventos e a idempotencia fazem parte do MVP planejado. A interface web, as notificacoes Firebase, os relatorios e a infraestrutura em GCP tambem estao pendentes.
+
+## Como executar localmente
+
+Use Go 1.27.1 ou superior. Para inicializar um banco vazio, configure o primeiro administrador com credenciais de desenvolvimento.
+
+```sh
+export ADMIN_NAME='Admin local'
+export ADMIN_EMAIL='admin@example.test'
+export ADMIN_PHONE='+5511999990000'
+export ADMIN_PASSWORD='senha-descartavel-de-desenvolvimento'
+go run ./cmd/api
+```
+
+A API escuta em `http://127.0.0.1:3000`. O banco local padrao e `ce-transactions.db`. Defina `ACCESS_DB_PATH` para usar outro arquivo em um diretorio existente. Nos proximos inicios com o mesmo banco, as variaveis do administrador podem ser omitidas.
+
+Execute `go test ./...` para rodar os testes e `go vet ./...` para a analise estatica.
+
 ## Direcao Arquitetural
 
 A arquitetura recomendada e serverless, orientada a eventos, com implantacao inicial em GCP.
@@ -211,35 +235,20 @@ Fallback recomendado para eventos criticos:
 
 - e-mail
 
-## Endpoints Esperados
+## Endpoints da API
 
-A superficie minima da API deve contemplar:
+| Metodo | Rota | Acesso |
+| --- | --- | --- |
+| POST | `/login` | Credenciais de um usuario ativo com perfil |
+| POST | `/signup` | Token de cadastro no corpo da requisicao |
+| GET | `/me` | Usuario autenticado |
+| POST | `/users/registration-link` | Administrador |
+| GET | `/users` | Administrador |
+| POST | `/users/{id}/validate` | Administrador |
+| POST | `/users/{id}/deactivate` | Administrador |
+| POST | `/users/{id}/reactivate` | Administrador |
 
-- geracao de link de cadastro
-- cadastro por token valido
-- listagem de usuarios
-- validacao de usuario
-- desativacao de usuario
-- consulta de perfil do usuario autenticado
-- criacao de solicitacao
-- listagem de solicitacoes
-- consulta de detalhes da solicitacao
-- aprovacao
-- rejeicao
-- despacho para execucao
-- relatorios
-
-Todos os endpoints de escrita devem exigir:
-
-- autenticacao
-- autorizacao por papel
-- controle de idempotencia
-
-Observacoes sobre acesso:
-
-- concluir cadastro nao concede acesso automaticamente
-- acesso ao sistema exige usuario `active`
-- acesso ao sistema exige ao menos um perfil associado
+As rotas do workflow financeiro ainda precisam ser implementadas. O escopo inclui criar, listar e consultar solicitacoes, aprovar, rejeitar, despachar para execucao e consultar relatorios. As operacoes de escrita do workflow devem verificar autenticacao, autorizacao e idempotencia.
 
 ## Telas Esperadas no MVP
 
@@ -360,14 +369,12 @@ A solucao deve ser validada com foco em:
 
 ## Proximos Passos
 
-Os proximos refinamentos recomendados sao:
+1. Definir o modelo de solicitacao, seus estados e as transicoes de aprovacao e rejeicao.
+2. Definir os contratos da API e dos eventos do workflow, incluindo auditoria e idempotencia.
+3. Implementar a criacao de solicitacoes e a dupla aprovacao com controle de alcada.
+4. Detalhar a arquitetura GCP para despacho, notificacoes e relatorios.
 
-1. detalhar o modelo de dados e o state machine
-2. detalhar os endpoints e contratos de evento
-3. detalhar a arquitetura GCP com fluxos entre componentes
+## Documentacao complementar
 
-## Documentacao Complementar
-
-- Casos de uso do MVP: [docs/use-cases.md](/home/thiago-slopes/workspace/ce-transactions/docs/use-cases.md)
-- Contratos de acesso e administracao: [docs/access-api.md](/home/thiago-slopes/workspace/ce-transactions/docs/access-api.md)
-
+- [Casos de uso do MVP](docs/use-cases.md)
+- [Contratos da API de acesso e administracao](docs/access-api.md)

@@ -4,6 +4,12 @@
 
 Este documento detalha os principais casos de uso do MVP da aplicacao de aprovacao de transacoes financeiras. O foco e transformar a visao arquitetural em comportamento verificavel, servindo como base para testes, modelagem de dominio e implementacao incremental.
 
+## Estado da implementacao
+
+A API implementa o bootstrap do primeiro administrador, UC-00 a UC-05, a consulta do proprio perfil e a reativacao de usuarios. As contas e os dados de validacao persistem no SQLite entre reinicios.
+
+Os casos UC-06 a UC-13 descrevem o workflow financeiro planejado. Auditoria de eventos e idempotencia permanecem requisitos do MVP.
+
 ## Atores
 
 - Admin: gerencia usuarios, perfis e status de acesso.
@@ -539,39 +545,13 @@ Permitir visibilidade gerencial sobre volume, status e backlog do processo.
 - Toda rota protegida exige ao menos um perfil compativel com a operacao.
 - Rotas de aprovacao tambem exigem validacao de alcada.
 
-## Ordem Sugerida de Implementacao em Baby-Steps
+## Reativar usuario
 
-1. bootstrap tecnico do primeiro `admin`
-2. UC-05 Autenticar Usuario
-3. UC-00 Gerar Link de Cadastro
-4. UC-01 Realizar Cadastro
-5. UC-02 Listar Usuarios
-6. UC-03 Validar Usuario
-7. UC-04 Desativar Usuario
-8. UC-06 Criar Solicitacao Financeira
-9. UC-07 Aprovar Solicitacao Dentro da Alcada
-10. UC-09 Consolidar Dupla Aprovacao
-11. UC-08 Rejeitar Solicitacao
-12. UC-10 Enviar Solicitacao Aprovada para Execucao
-13. UC-11 Consultar Fila de Aprovacao
-14. UC-12 Consultar Fila de Execucao
-15. UC-13 Consultar Relatorio Operacional
+Um administrador ativo pode reativar uma conta desativada por meio de `POST /users/{id}/reactivate`. A conta precisa ter pelo menos um perfil. A reativacao preserva os perfis e os dados da validacao anterior.
 
-## Primeiro Slice Recomendado
+## Proxima etapa do workflow financeiro
 
-O primeiro slice recomendado para implementacao e testes de acesso e administracao e:
-
-- existe um `admin` inicial criado por bootstrap tecnico
-- `admin` consegue autenticar
-- `admin` consegue acessar uma rota protegida de perfil proprio
-- `admin` consegue gerar link temporario de cadastro
-- candidato conclui cadastro com nome, e-mail, telefone e senha
-- usuario nasce `inactive`
-- admin valida usuario em acao unica, definindo perfis e ativando acesso
-- usuario ativo com perfil consegue autenticar
-- usuario sem perfil ou `inactive` nao acessa o sistema
-
-O primeiro slice recomendado para implementacao e testes de negocio, depois disso, e:
+A primeira entrega do workflow deve cobrir os seguintes cenarios.
 
 - usuario autenticado com papel carregado
 - criar solicitacao valida
@@ -581,6 +561,7 @@ O primeiro slice recomendado para implementacao e testes de negocio, depois diss
 - impedir aprovacao duplicada
 - impedir aprovacao fora da alcada
 
-## Documentacao Complementar
+## Documentacao complementar
 
-- Contratos de acesso e administracao: [docs/access-api.md](/home/thiago-slopes/workspace/ce-transactions/docs/access-api.md)
+- [Contratos da API de acesso e administracao](access-api.md)
+- [Visao geral e execucao local](../README.md)
