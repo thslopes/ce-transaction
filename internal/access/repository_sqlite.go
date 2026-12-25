@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"ce-transactions/internal/storage"
+	sqliteinfra "ce-transactions/internal/infrastructure/sqlite"
 
 	"github.com/google/uuid"
 	"modernc.org/sqlite"
@@ -19,7 +19,7 @@ type SQLiteUserRepository struct {
 }
 
 func OpenSQLiteUserRepository(path string) (*SQLiteUserRepository, error) {
-	db, err := storage.OpenSQLite(path)
+	db, err := sqliteinfra.OpenSQLite(path)
 	if err != nil {
 		return nil, err
 	}

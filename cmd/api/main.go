@@ -1,12 +1,19 @@
 package main
 
 import (
+	"context"
 	"crypto/rand"
 	"log"
 	"os"
+	"time"
 
 	"ce-transactions/internal/access"
-	"ce-transactions/internal/financial"
+	"ce-transactions/internal/adapter/inbound/financialhttp"
+	"ce-transactions/internal/adapter/outbound/financialsqlite"
+	financial "ce-transactions/internal/application/financial"
+	sqliteinfra "ce-transactions/internal/infrastructure/sqlite"
+
+	"github.com/google/uuid"
 )
 
 func run() error {
@@ -37,15 +44,26 @@ func run() error {
 	rand.Read(secret)
 	signer := access.NewTokenSigner(secret, nil)
 	service := access.NewService(repo, signer, "http://127.0.0.1:3000", nil)
-	requests, err := financial.Open(path)
+	financialDB, err := sqliteinfra.OpenSQLite(path)
 	if err != nil {
 		return err
 	}
-	defer requests.Close()
+	defer financialDB.Close()
+	store, err := financialsqlite.New(context.Background(), financialDB)
+	if err != nil {
+		return err
+	}
+	requests := financial.NewService(store, time.Now, func() string { return "req_" + uuid.NewString() })
+	handler := financialhttp.New(requests, func(ctx context.Context) financial.Actor {
+		if user := access.UserFromContext(ctx); user != nil {
+			return financial.Actor{ID: user.ID, Profiles: user.Profiles}
+		}
+		return financial.Actor{}
+	})
 	server := access.NewServer(service)
-	server.App().Post("/requests", server.RequireAuthentication, requests.HandleCreate)
-	server.App().Post("/requests/:id/approve", server.RequireAuthentication, requests.Approve)
-	server.App().Post("/requests/:id/reject", server.RequireAuthentication, requests.Reject)
+	server.App().Post("/requests", server.RequireAuthentication, handler.Create)
+	server.App().Post("/requests/:id/approve", server.RequireAuthentication, handler.Approve)
+	server.App().Post("/requests/:id/reject", server.RequireAuthentication, handler.Reject)
 	return server.App().Listen("127.0.0.1:3000")
 }
 
