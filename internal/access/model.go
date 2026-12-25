@@ -3,6 +3,7 @@ package access
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 )
 
@@ -76,4 +77,11 @@ func hasProfile(profiles []string, wanted string) bool {
 		}
 	}
 	return false
+}
+func newBootstrapAdmin(id string, config BootstrapAdmin, now time.Time) *User {
+	return &User{
+		ID: id, Name: config.Name, Email: strings.ToLower(config.Email), Phone: config.Phone,
+		Status: StatusActive, Profiles: []string{AdminProfile}, CreatedAt: now, ValidatedAt: &now,
+		ValidatedBy: "bootstrap", PasswordHash: hashPassword(config.Password),
+	}
 }

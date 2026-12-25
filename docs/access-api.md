@@ -2,32 +2,11 @@
 
 ## Objetivo
 
-Este documento define os contratos minimos das rotas de cadastro, autenticacao e administracao de usuarios para o MVP. O foco e preparar a implementacao incremental e os primeiros testes de contrato.
+Este documento descreve os oito endpoints de acesso e administracao implementados na API local, incluindo autenticacao, cadastro por link e gerenciamento do ciclo de acesso do usuario.
 
-## Bootstrap do Primeiro Admin
+## Bootstrap do primeiro admin
 
-Antes de qualquer rota administrativa autenticada existir na pratica, o sistema precisa contar com ao menos um usuario `admin` inicial.
-
-Decisao para o MVP:
-
-- o primeiro `admin` nao nasce por rota publica
-- o primeiro `admin` e criado por mecanismo tecnico de bootstrap
-- esse mecanismo pode ser um seed local, script administrativo ou comando interno de inicializacao
-
-Campos minimos do primeiro `admin`:
-
-- `name`
-- `email`
-- `phone`
-- `password_hash`
-- `status = active`
-- `profiles = ["admin"]`
-
-Regras:
-
-- o bootstrap deve ser usado apenas para o primeiro acesso administrativo
-- depois disso, a administracao normal acontece pelas rotas da API
-- o bootstrap deve gerar auditoria quando isso for viavel no ambiente
+Ao iniciar com um banco SQLite vazio, a API cria um administrador ativo com o perfil `admin`, a partir das variaveis `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PHONE` e `ADMIN_PASSWORD`. A conta registra a data de validacao e o valor `bootstrap` em `validated_by`. Um banco com usuarios existentes preserva as contas no proximo inicio.
 
 ## Convencoes Gerais
 
@@ -116,11 +95,11 @@ Corpo vazio e suficiente no MVP.
 
 ### Entrada no fluxo web
 
-O frontend pode abrir a pagina de cadastro por meio de uma URL como:
+A interface web planejada podera abrir a pagina de cadastro com o token na URL.
 
 `GET /signup?token=eyJ...`
 
-Depois de carregar a pagina, a aplicacao cliente deve usar o token recebido para chamar `POST /signup`.
+Na API local, extraia o token do link e envie-o no corpo de `POST /signup`. A pagina web de cadastro ainda esta pendente.
 
 ### Request
 
@@ -402,8 +381,11 @@ O primeiro slice recomendando para acesso e autenticacao e:
 5. `POST /users/registration-link` aceita esse token e retorna `201 Created`
 6. uma chamada sem token retorna `401 Unauthorized`
 7. uma chamada com usuario sem perfil `admin` retorna `403 Forbidden`
+
 ## Execucao local
 
-Exporte `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PHONE` e `ADMIN_PASSWORD` com dados de teste e execute `go run ./cmd/api`. A API escuta em `http://127.0.0.1:3000`. Cada inicio recria o administrador, os dados em memoria e a chave de assinatura. Use apenas credenciais descartaveis. O armazenamento atual de senhas usa SHA-256 sem salt e nao e adequado para producao.
+No primeiro inicio, exporte `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PHONE` e `ADMIN_PASSWORD` e execute `go run ./cmd/api`. A API escuta em `http://127.0.0.1:3000`. O SQLite armazena os usuarios em `ce-transactions.db` por padrao. Use `ACCESS_DB_PATH` para escolher outro arquivo em um diretorio existente.
+
+Reinicios preservam usuarios, perfis e status. A chave de assinatura e gerada a cada inicio. Depois de reiniciar, faca login novamente e gere novos links de cadastro. O banco armazena hashes PBKDF2-HMAC-SHA-256 com 600.000 iteracoes e um salt aleatorio por senha.
 
 A listagem ordena por ID e pesquisa nome, email e telefone sem distinguir maiusculas. A primeira pagina e 1 e o tamanho padrao e 20. Validar usuario ativo, desativar a propria conta ou reativar usuario sem perfis resulta em HTTP 409.
