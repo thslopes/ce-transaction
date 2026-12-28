@@ -315,13 +315,14 @@ Permitir que um aprovador registre aprovacao valida de uma solicitacao pendente.
 1. O aprovador acessa sua fila de aprovacoes.
 2. O aprovador abre o detalhe da solicitacao.
 3. O aprovador registra a aprovacao.
-4. O sistema valida perfil, estado atual e duplicidade.
+4. O sistema valida perfil, autoria, estado atual e duplicidade.
 5. O sistema registra a aprovacao.
 6. O sistema atualiza o status diretamente para `approved`.
 7. O sistema registra evento de auditoria.
 
 ### Fluxos alternativos
 
+- Se o aprovador for o proprio solicitante, o sistema nega a aprovacao.
 - Se a mesma aprovacao for reenviada, o sistema nao conta a aprovacao duas vezes.
 - Se a solicitacao ja estiver rejeitada ou finalizada, o sistema rejeita a acao.
 
@@ -333,6 +334,7 @@ Permitir que um aprovador registre aprovacao valida de uma solicitacao pendente.
 ### Testes minimos derivados
 
 - Uma aprovacao valida move para `approved`.
+- O solicitante nao consegue aprovar a propria solicitacao.
 - Aprovacao duplicada nao altera estado.
 
 ## UC-08 Rejeitar Solicitacao
@@ -364,6 +366,7 @@ Permitir que um aprovador rejeite uma solicitacao dentro de sua responsabilidade
 
 - Se a solicitacao ja estiver finalizada, a rejeicao nao e permitida.
 - Se o usuario nao possuir permissao, a acao e negada.
+- O aprovador pode rejeitar uma solicitacao que ele mesmo criou.
 
 ### Resultado esperado
 
@@ -508,6 +511,12 @@ Um administrador ativo pode reativar uma conta desativada por meio de `POST /use
 ## Proxima etapa do workflow financeiro
 
 Implementar a consulta de solicitacoes e as filas de trabalho dos aprovadores e executores. O despacho deve ocorrer somente apos uma aprovacao valida.
+
+Regras ja definidas para essa etapa:
+
+- O aprovador consulta todas as solicitacoes, exceto em `draft`.
+- O perfil `admin` sozinho nao consulta solicitacoes.
+- As filas listam da mais antiga para a mais nova e a listagem geral da mais nova para a mais antiga, com limite por pagina.
 
 ## Documentacao complementar
 

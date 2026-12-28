@@ -98,6 +98,8 @@ func TestDecide(t *testing.T) {
 	pending := domain.Request{ID: "request", Status: domain.PendingApproval}
 	finalized := pending
 	finalized.Status = domain.Approved
+	own := pending
+	own.RequesterID = actor.ID
 	recorded := domain.Decision{RequestID: "request", Action: domain.Approve, Status: domain.Approved}
 	for _, tt := range []struct {
 		name      string
@@ -113,6 +115,8 @@ func TestDecide(t *testing.T) {
 		{"rejects missing request", actor, domain.Request{}, domain.Decision{}, domain.Approve, "", "", ErrRequestNotFound},
 		{"approves directly", actor, pending, domain.Decision{}, domain.Approve, domain.Approved, domain.ApprovalGranted, nil},
 		{"rejects pending request", actor, pending, domain.Decision{}, domain.Reject, domain.Rejected, domain.ApprovalRejected, nil},
+		{"blocks approval of own request", actor, own, domain.Decision{}, domain.Approve, "", "", domain.ErrSelfApproval},
+		{"allows rejection of own request", actor, own, domain.Decision{}, domain.Reject, domain.Rejected, domain.ApprovalRejected, nil},
 		{"replays recorded decision", actor, finalized, recorded, domain.Approve, domain.Approved, "", nil},
 		{"rejects a change of decision", actor, finalized, recorded, domain.Reject, "", "", domain.ErrDecisionConflict},
 		{"rejects a new decision after approval", actor, finalized, domain.Decision{}, domain.Approve, "", "", domain.ErrDecisionConflict},

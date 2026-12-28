@@ -53,6 +53,7 @@ func TestHTTPContract(t *testing.T) {
 		{name: "reject without reason", path: "/requests/req_1/reject", actor: approver, useCases: useCaseStub{decision: decision}, status: 200,
 			fields: map[string]any{"request_id": "req_1", "approver_id": "approver", "action": "reject", "status": "rejected", "created_at": createdAt.Format(time.RFC3339)}},
 		{name: "missing financial request", path: "/requests/req_1/approve", actor: approver, useCases: useCaseStub{err: app.ErrRequestNotFound}, status: 404, code: "not_found"},
+		{name: "self approval", path: "/requests/req_1/approve", actor: approver, useCases: useCaseStub{err: domain.ErrSelfApproval}, status: 403, code: "forbidden"},
 		{name: "decision conflict", path: "/requests/req_1/approve", actor: approver, useCases: useCaseStub{err: domain.ErrDecisionConflict}, status: 409, code: "conflict"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

@@ -35,20 +35,23 @@ func TestDecisionTransition(t *testing.T) {
 	for _, tt := range []struct {
 		name    string
 		status  Status
+		actor   string
 		action  Action
 		want    Status
 		event   EventType
 		wantErr error
 	}{
-		{"approval", PendingApproval, Approve, Approved, ApprovalGranted, nil},
-		{"rejection", PendingApproval, Reject, Rejected, ApprovalRejected, nil},
-		{"already approved", Approved, Reject, "", "", ErrDecisionConflict},
-		{"already rejected", Rejected, Approve, "", "", ErrDecisionConflict},
-		{"unknown action", PendingApproval, "unknown", "", "", ErrDecisionConflict},
+		{"approval", PendingApproval, "approver", Approve, Approved, ApprovalGranted, nil},
+		{"rejection", PendingApproval, "approver", Reject, Rejected, ApprovalRejected, nil},
+		{"already approved", Approved, "approver", Reject, "", "", ErrDecisionConflict},
+		{"already rejected", Rejected, "approver", Approve, "", "", ErrDecisionConflict},
+		{"unknown action", PendingApproval, "approver", "unknown", "", "", ErrDecisionConflict},
+		{"own approval", PendingApproval, "owner", Approve, "", "", ErrSelfApproval},
+		{"own rejection", PendingApproval, "owner", Reject, Rejected, ApprovalRejected, nil},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			request := Request{ID: "request", Status: tt.status}
-			decision, event, err := request.Decide("approver", tt.action, "", time.Time{})
+			request := Request{ID: "request", RequesterID: "owner", Status: tt.status}
+			decision, event, err := request.Decide(tt.actor, tt.action, "", time.Time{})
 			if !errors.Is(err, tt.wantErr) {
 				t.Fatalf("got %v, want %v", err, tt.wantErr)
 			}

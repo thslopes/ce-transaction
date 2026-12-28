@@ -28,17 +28,19 @@ func TestDecisionWorkflow(t *testing.T) {
 		reason string
 		status domain.Status
 		later  domain.Action
+		actor  string
 	}{
-		{"approval", domain.Approve, "", domain.Approved, domain.Reject},
-		{"rejection", domain.Reject, "Duplicate invoice", domain.Rejected, domain.Approve},
+		{"approval", domain.Approve, "", domain.Approved, domain.Reject, "approver"},
+		{"rejection", domain.Reject, "Duplicate invoice", domain.Rejected, domain.Approve, "approver"},
+		{"own rejection", domain.Reject, "", domain.Rejected, domain.Approve, "owner"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			request, _ := createRequest(t, service, tt.name)
-			first, err := service.Decide(ctx, approver("owner"), request.ID, tt.action, tt.reason)
+			first, err := service.Decide(ctx, approver(tt.actor), request.ID, tt.action, tt.reason)
 			if err != nil || first.Status != tt.status {
 				t.Fatalf("first: %+v %v", first, err)
 			}
-			replay, err := service.Decide(ctx, approver("owner"), request.ID, tt.action, tt.reason)
+			replay, err := service.Decide(ctx, approver(tt.actor), request.ID, tt.action, tt.reason)
 			if err != nil || replay != first {
 				t.Fatalf("replay: %+v %v", replay, err)
 			}
@@ -47,6 +49,32 @@ func TestDecisionWorkflow(t *testing.T) {
 			}
 			if _, err := service.Decide(ctx, approver("later"), request.ID, tt.action, tt.reason); !errors.Is(err, domain.ErrDecisionConflict) {
 				t.Fatalf("repeated action by different approver: %v", err)
+			}
+		})
+	}
+}
+
+func TestSelfApprovalLeavesRequestPending(t *testing.T) {
+	ctx := t.Context()
+	service, db := openService(t, filepath.Join(t.TempDir(), "test.db"))
+	for _, tt := range []struct {
+		name  string
+		actor string
+	}{
+		{"requester with approver profile", "owner"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			request, _ := createRequest(t, service, tt.name)
+			if _, err := service.Decide(ctx, approver(tt.actor), request.ID, domain.Approve, ""); !errors.Is(err, domain.ErrSelfApproval) {
+				t.Fatalf("self approval: %v", err)
+			}
+			var status domain.Status
+			if err := db.QueryRowContext(ctx, "SELECT status FROM financial_requests WHERE id=?", request.ID).Scan(&status); err != nil || status != domain.PendingApproval {
+				t.Fatalf("request status: %s, %v", status, err)
+			}
+			var decisions int
+			if err := db.QueryRowContext(ctx, "SELECT count(*) FROM financial_request_decisions WHERE request_id=?", request.ID).Scan(&decisions); err != nil || decisions != 0 {
+				t.Fatalf("decisions: %d, %v", decisions, err)
 			}
 		})
 	}

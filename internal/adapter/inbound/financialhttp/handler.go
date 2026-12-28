@@ -107,6 +107,8 @@ func (h *Handler) decide(c *fiber.Ctx, action domain.Action) error {
 	switch {
 	case errors.Is(err, app.ErrRequestNotFound):
 		return respondError(c, fiber.StatusNotFound, "not_found", "Request not found")
+	case errors.Is(err, domain.ErrSelfApproval):
+		return respondError(c, fiber.StatusForbidden, "forbidden", "Requesters cannot approve their own requests")
 	case errors.Is(err, domain.ErrDecisionConflict):
 		return respondError(c, fiber.StatusConflict, "conflict", "Decision conflicts with a recorded decision or the request status")
 	case err != nil:
