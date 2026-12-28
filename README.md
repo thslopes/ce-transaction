@@ -146,6 +146,7 @@ Pode:
 Nao pode automaticamente:
 
 - substituir regras de negocio de aprovacao sem possuir tambem o perfil adequado
+- consultar solicitacoes apenas com o perfil administrativo
 
 ### Solicitante
 
@@ -165,12 +166,13 @@ Nao pode:
 
 Pode:
 
-- consultar solicitacoes pendentes de aprovacao
+- consultar solicitacoes, exceto em `draft`
 - aprovar
-- rejeitar
+- rejeitar, inclusive solicitacoes que criou
 
 Nao pode:
 
+- aprovar solicitacoes que criou
 - executar transacoes
 
 ### Executor
@@ -204,6 +206,8 @@ Eventos minimos recomendados:
 - ApprovalRejected
 - ExecutionDispatched
 - NotificationFailed
+
+A consulta de solicitacoes e as filas ainda nao foram implementadas. Quando forem, as filas devem listar da mais antiga para a mais nova e a listagem geral da mais nova para a mais antiga, ambas com limite por pagina.
 
 ## Notificacoes no MVP
 

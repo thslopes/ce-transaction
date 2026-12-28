@@ -27,6 +27,7 @@ const (
 var (
 	ErrInvalidDetails   = errors.New("invalid financial request details")
 	ErrDecisionConflict = errors.New("decision conflicts with a recorded decision or the request status")
+	ErrSelfApproval     = errors.New("requester cannot approve their own request")
 )
 
 type Details struct {
@@ -74,6 +75,9 @@ func NewRequest(id, requesterID string, details Details, now time.Time) (Request
 }
 
 func (r Request) Decide(actorID string, action Action, reason string, now time.Time) (Decision, Event, error) {
+	if action == Approve && actorID == r.RequesterID {
+		return Decision{}, Event{}, ErrSelfApproval
+	}
 	if r.Status != PendingApproval {
 		return Decision{}, Event{}, ErrDecisionConflict
 	}

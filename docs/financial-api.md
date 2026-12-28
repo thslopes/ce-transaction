@@ -32,6 +32,8 @@ Use `POST /requests/{id}/approve` para aprovar, sem corpo. Use `POST /requests/{
 
 Para decidir, o usuario precisa estar ativo e ter o perfil `approver`.
 
+Quem criou a solicitacao nao pode aprova-la, mesmo tendo o perfil `approver`. A API retorna HTTP 403 e a solicitacao permanece em `pending_approval`. O criador que tambem tem o perfil `approver` pode rejeitar a propria solicitacao.
+
 Uma decisao em `pending_approval` move a solicitacao diretamente para `approved` ou `rejected`. A decisao encerra a fase de aprovacao.
 
 A resposta HTTP 200 inclui `request_id`, `approver_id`, `action`, `status`, `created_at` e `reason` quando informado. Cada solicitacao recebe uma unica decisao. Repetir a mesma decisao retorna o resultado original, incluindo o status registrado naquele momento. Uma tentativa de alterar a decisao ou decidir uma solicitacao finalizada retorna HTTP 409. A API retorna HTTP 403 se faltar permissao e HTTP 404 se a solicitacao nao existir.
