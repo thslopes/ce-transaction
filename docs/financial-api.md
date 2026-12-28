@@ -18,7 +18,7 @@ A primeira criacao retorna HTTP 201 com `id`, `requester_id`, `status` (`pending
 
 O mesmo solicitante pode reenviar os mesmos dados com a mesma chave e receber a solicitacao original com HTTP 200. Reutilizar a chave com dados diferentes retorna HTTP 409. As chaves persistem entre reinicios. A API retorna HTTP 400 para dados invalidos, 401 para falha de autenticacao e 403 para usuarios sem o perfil exigido.
 
-A fila de aprovacoes, as notificacoes e o despacho permanecem planejados.
+As notificacoes e o despacho permanecem planejados.
 
 ## Aprovar ou rejeitar solicitacao
 
@@ -39,3 +39,40 @@ Uma decisao em `pending_approval` move a solicitacao diretamente para `approved`
 A resposta HTTP 200 inclui `request_id`, `approver_id`, `action`, `status`, `created_at` e `reason` quando informado. Cada solicitacao recebe uma unica decisao. Repetir a mesma decisao retorna o resultado original, incluindo o status registrado naquele momento. Uma tentativa de alterar a decisao ou decidir uma solicitacao finalizada retorna HTTP 409. A API retorna HTTP 403 se faltar permissao e HTTP 404 se a solicitacao nao existir.
 
 O SQLite registra a decisao e a mudanca de status na mesma transacao. A transacao tambem grava o evento `ApprovalGranted` ou `ApprovalRejected`.
+
+## Consultar solicitacoes
+
+Todas as rotas de consulta exigem um token Bearer de um usuario ativo.
+
+| Rota | Perfil | Conteudo | Ordem |
+| --- | --- | --- | --- |
+| `GET /requests` | `requester`, `approver` ou `executor` | Solicitacoes visiveis ao usuario | Mais nova primeiro |
+| `GET /requests/{id}` | `requester`, `approver` ou `executor` | Uma solicitacao visivel ao usuario | |
+| `GET /queues/approval` | `approver` | Solicitacoes em `pending_approval` | Mais antiga primeiro |
+| `GET /queues/execution` | `executor` | Solicitacoes em `approved` | Mais antiga primeiro |
+
+A visibilidade soma os perfis do usuario:
+
+- `requester`: as proprias solicitacoes.
+- `approver`: todas as solicitacoes, exceto em `draft`. Esse status ainda nao existe.
+- `executor`: somente as solicitacoes em `approved`.
+- `admin` sozinho: nenhuma. A API retorna HTTP 403.
+
+A fila de aprovacao inclui as solicitacoes do proprio aprovador, que ele pode rejeitar, mas nao aprovar.
+
+Consultar uma solicitacao inexistente ou que o usuario nao pode ver retorna HTTP 404.
+
+### Paginacao
+
+As listagens aceitam `page` (padrao 1) e `page_size` (padrao 20, maximo 100). Valores invalidos retornam HTTP 400.
+
+```json
+{
+  "items": [],
+  "total": 0,
+  "page": 1,
+  "page_size": 20
+}
+```
+
+Cada item tem os mesmos campos da resposta de criacao. O historico de decisoes e eventos ainda nao e retornado.

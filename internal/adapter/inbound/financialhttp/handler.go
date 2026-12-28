@@ -68,11 +68,14 @@ func (h *Handler) Create(c *fiber.Ctx) error {
 	if result.Created {
 		c.Status(fiber.StatusCreated)
 	}
-	request := result.Request
-	return c.JSON(requestResponse{
+	return c.JSON(newRequestResponse(result.Request))
+}
+
+func newRequestResponse(request domain.Request) requestResponse {
+	return requestResponse{
 		ID: request.ID, RequesterID: request.RequesterID, Status: request.Status, Currency: request.Currency,
 		CreatedAt: request.CreatedAt, createBody: createBody(request.Details),
-	})
+	}
 }
 
 type decisionResponse struct {
