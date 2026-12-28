@@ -14,7 +14,10 @@ const (
 	MaxPageSize     = 100
 )
 
-var ErrInvalidPage = errors.New("invalid pagination")
+var (
+	ErrInvalidPage   = errors.New("invalid pagination")
+	ErrInvalidFilter = errors.New("invalid status filter")
+)
 
 // Visibility selects the requests matching any of its criteria. The zero value matches none.
 type Visibility struct {
@@ -29,8 +32,15 @@ func (v Visibility) allows(request domain.Request) bool {
 		(v.Status != "" && request.Status == v.Status)
 }
 
+// Filter narrows a listing. It never widens what the actor is allowed to see.
+type Filter struct {
+	Status      domain.Status
+	OldestFirst bool
+}
+
 type ListQuery struct {
 	Visibility  Visibility
+	Status      domain.Status
 	OldestFirst bool
 	Limit       int
 	Offset      int
@@ -97,37 +107,23 @@ func (q *Queries) Get(ctx context.Context, actor Actor, id string) (domain.Reque
 	return request, nil
 }
 
-func (q *Queries) List(ctx context.Context, actor Actor, page Page) (RequestPage, error) {
+func (q *Queries) List(ctx context.Context, actor Actor, filter Filter, page Page) (RequestPage, error) {
 	visibility, err := actor.visibility()
 	if err != nil {
 		return RequestPage{}, err
 	}
-	return q.list(ctx, ListQuery{Visibility: visibility}, page)
-}
-
-// ApprovalQueue includes the actor's own requests, which they may reject but not approve.
-func (q *Queries) ApprovalQueue(ctx context.Context, actor Actor, page Page) (RequestPage, error) {
-	return q.queue(ctx, actor, "approver", domain.PendingApproval, page)
-}
-
-func (q *Queries) ExecutionQueue(ctx context.Context, actor Actor, page Page) (RequestPage, error) {
-	return q.queue(ctx, actor, "executor", domain.Approved, page)
-}
-
-func (q *Queries) queue(ctx context.Context, actor Actor, profile string, status domain.Status, page Page) (RequestPage, error) {
-	if err := actor.authorize(profile); err != nil {
-		return RequestPage{}, err
+	switch filter.Status {
+	case "", domain.PendingApproval, domain.Approved, domain.Rejected:
+	default:
+		return RequestPage{}, ErrInvalidFilter
 	}
-	return q.list(ctx, ListQuery{Visibility: Visibility{Status: status}, OldestFirst: true}, page)
-}
-
-func (q *Queries) list(ctx context.Context, query ListQuery, page Page) (RequestPage, error) {
 	if page.Number < 1 || page.Size < 1 || page.Size > MaxPageSize || page.Number-1 > math.MaxInt/page.Size {
 		return RequestPage{}, ErrInvalidPage
 	}
-	query.Limit = page.Size
-	query.Offset = (page.Number - 1) * page.Size
-	requests, total, err := q.reader.ListRequests(ctx, query)
+	requests, total, err := q.reader.ListRequests(ctx, ListQuery{
+		Visibility: visibility, Status: filter.Status, OldestFirst: filter.OldestFirst,
+		Limit: page.Size, Offset: (page.Number - 1) * page.Size,
+	})
 	if err != nil {
 		return RequestPage{}, err
 	}

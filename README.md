@@ -207,7 +207,7 @@ Eventos minimos recomendados:
 - ExecutionDispatched
 - NotificationFailed
 
-Na consulta de solicitacoes, as filas listam da mais antiga para a mais nova e a listagem geral da mais nova para a mais antiga, ambas com limite por pagina.
+Na consulta de solicitacoes, as filas sao a listagem filtrada por status e listam da mais antiga para a mais nova e a listagem geral da mais nova para a mais antiga, ambas com limite por pagina.
 
 ## Notificacoes no MVP
 
@@ -248,7 +248,7 @@ Fallback recomendado para eventos criticos:
 | POST | `/users/{id}/deactivate` | Administrador |
 | POST | `/users/{id}/reactivate` | Administrador |
 
-O endpoint `POST /requests` cria solicitacoes financeiras e exige o perfil `requester` e uma chave de idempotencia. Os endpoints `POST /requests/{id}/approve` e `POST /requests/{id}/reject` exigem perfil `approver`. `GET /requests` e `GET /requests/{id}` consultam solicitacoes, e `GET /queues/approval` e `GET /queues/execution` listam as filas. As proximas rotas devem permitir despachar para execucao e consultar relatorios.
+O endpoint `POST /requests` cria solicitacoes financeiras e exige o perfil `requester` e uma chave de idempotencia. Os endpoints `POST /requests/{id}/approve` e `POST /requests/{id}/reject` exigem perfil `approver`. `GET /requests` e `GET /requests/{id}` consultam solicitacoes. A listagem aceita filtro por `status` e ordenacao por `order`, e atende as filas de trabalho. As proximas rotas devem permitir despachar para execucao e consultar relatorios.
 
 ## Telas Esperadas no MVP
 

@@ -82,8 +82,6 @@ func run() error {
 	router.Post("/requests/:id/reject", server.RequireAuthentication, handler.Reject)
 	router.Get("/requests", server.RequireAuthentication, queries.List)
 	router.Get("/requests/:id", server.RequireAuthentication, queries.Get)
-	router.Get("/queues/approval", server.RequireAuthentication, queries.ApprovalQueue)
-	router.Get("/queues/execution", server.RequireAuthentication, queries.ExecutionQueue)
 	return router.Listen("127.0.0.1:3000")
 }
 

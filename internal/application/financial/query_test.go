@@ -66,38 +66,40 @@ func TestGet(t *testing.T) {
 	}
 }
 
-func TestListings(t *testing.T) {
+func TestList(t *testing.T) {
 	first := Page{Number: 1, Size: DefaultPageSize}
+	pending := Filter{Status: domain.PendingApproval, OldestFirst: true}
+	all := Visibility{All: true}
+	own := Visibility{OwnerID: "user"}
+	approved := Visibility{Status: domain.Approved}
 	for _, tt := range []struct {
 		name    string
-		list    func(*Queries, context.Context, Actor, Page) (RequestPage, error)
 		actor   Actor
+		filter  Filter
 		page    Page
 		want    ListQuery
 		wantErr error
 	}{
-		{"approver lists all newest first", (*Queries).List, actorWith("approver"), first,
-			ListQuery{Visibility: Visibility{All: true}, Limit: 20}, nil},
-		{"requester lists own", (*Queries).List, actorWith("requester"), Page{3, 10},
-			ListQuery{Visibility: Visibility{OwnerID: "user"}, Limit: 10, Offset: 20}, nil},
-		{"executor lists approved", (*Queries).List, actorWith("executor"), first,
-			ListQuery{Visibility: Visibility{Status: domain.Approved}, Limit: 20}, nil},
-		{"admin cannot list", (*Queries).List, actorWith("admin"), first, ListQuery{}, ErrForbidden},
-		{"approval queue is oldest first", (*Queries).ApprovalQueue, actorWith("approver"), first,
-			ListQuery{Visibility: Visibility{Status: domain.PendingApproval}, OldestFirst: true, Limit: 20}, nil},
-		{"approval queue requires approver", (*Queries).ApprovalQueue, actorWith("requester", "executor"), first, ListQuery{}, ErrForbidden},
-		{"execution queue is oldest first", (*Queries).ExecutionQueue, actorWith("executor"), first,
-			ListQuery{Visibility: Visibility{Status: domain.Approved}, OldestFirst: true, Limit: 20}, nil},
-		{"execution queue requires executor", (*Queries).ExecutionQueue, actorWith("approver"), first, ListQuery{}, ErrForbidden},
-		{"queue requires authentication", (*Queries).ApprovalQueue, Actor{}, first, ListQuery{}, ErrUnauthenticated},
-		{"page zero", (*Queries).List, actorWith("approver"), Page{0, 20}, ListQuery{}, ErrInvalidPage},
-		{"size zero", (*Queries).List, actorWith("approver"), Page{1, 0}, ListQuery{}, ErrInvalidPage},
-		{"size above limit", (*Queries).List, actorWith("approver"), Page{1, MaxPageSize + 1}, ListQuery{}, ErrInvalidPage},
-		{"offset overflow", (*Queries).List, actorWith("approver"), Page{math.MaxInt, 2}, ListQuery{}, ErrInvalidPage},
+		{"approver lists all newest first", actorWith("approver"), Filter{}, first, ListQuery{Visibility: all, Limit: 20}, nil},
+		{"requester lists own", actorWith("requester"), Filter{}, Page{3, 10}, ListQuery{Visibility: own, Limit: 10, Offset: 20}, nil},
+		{"executor lists approved", actorWith("executor"), Filter{}, first, ListQuery{Visibility: approved, Limit: 20}, nil},
+		{"filter keeps approver visibility", actorWith("approver"), pending, first,
+			ListQuery{Visibility: all, Status: domain.PendingApproval, OldestFirst: true, Limit: 20}, nil},
+		{"filter does not widen executor visibility", actorWith("executor"), pending, first,
+			ListQuery{Visibility: approved, Status: domain.PendingApproval, OldestFirst: true, Limit: 20}, nil},
+		{"rejected filter", actorWith("requester"), Filter{Status: domain.Rejected}, first,
+			ListQuery{Visibility: own, Status: domain.Rejected, Limit: 20}, nil},
+		{"requires authentication", Actor{}, Filter{}, first, ListQuery{}, ErrUnauthenticated},
+		{"admin cannot list", actorWith("admin"), Filter{}, first, ListQuery{}, ErrForbidden},
+		{"unknown status", actorWith("approver"), Filter{Status: "draft"}, first, ListQuery{}, ErrInvalidFilter},
+		{"page zero", actorWith("approver"), Filter{}, Page{0, 20}, ListQuery{}, ErrInvalidPage},
+		{"size zero", actorWith("approver"), Filter{}, Page{1, 0}, ListQuery{}, ErrInvalidPage},
+		{"size above limit", actorWith("approver"), Filter{}, Page{1, MaxPageSize + 1}, ListQuery{}, ErrInvalidPage},
+		{"offset overflow", actorWith("approver"), Filter{}, Page{math.MaxInt, 2}, ListQuery{}, ErrInvalidPage},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			stub := &readerStub{}
-			result, err := tt.list(NewQueries(stub), t.Context(), tt.actor, tt.page)
+			result, err := NewQueries(stub).List(t.Context(), tt.actor, tt.filter, tt.page)
 			if !errors.Is(err, tt.wantErr) {
 				t.Fatalf("got %v, want %v", err, tt.wantErr)
 			}

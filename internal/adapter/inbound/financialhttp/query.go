@@ -12,9 +12,7 @@ import (
 
 type queries interface {
 	Get(context.Context, app.Actor, string) (domain.Request, error)
-	List(context.Context, app.Actor, app.Page) (app.RequestPage, error)
-	ApprovalQueue(context.Context, app.Actor, app.Page) (app.RequestPage, error)
-	ExecutionQueue(context.Context, app.Actor, app.Page) (app.RequestPage, error)
+	List(context.Context, app.Actor, app.Filter, app.Page) (app.RequestPage, error)
 }
 
 type QueryHandler struct {
@@ -42,20 +40,19 @@ func (h *QueryHandler) Get(c *fiber.Ctx) error {
 	return c.JSON(newRequestResponse(request))
 }
 
-func (h *QueryHandler) List(c *fiber.Ctx) error { return h.list(c, h.queries.List) }
-
-func (h *QueryHandler) ApprovalQueue(c *fiber.Ctx) error { return h.list(c, h.queries.ApprovalQueue) }
-
-func (h *QueryHandler) ExecutionQueue(c *fiber.Ctx) error { return h.list(c, h.queries.ExecutionQueue) }
-
-func (h *QueryHandler) list(c *fiber.Ctx, query func(context.Context, app.Actor, app.Page) (app.RequestPage, error)) error {
+func (h *QueryHandler) List(c *fiber.Ctx) error {
 	number, numberErr := strconv.Atoi(c.Query("page", "1"))
 	size, sizeErr := strconv.Atoi(c.Query("page_size", strconv.Itoa(app.DefaultPageSize)))
 	if numberErr != nil || sizeErr != nil {
 		return queryError(c, app.ErrInvalidPage)
 	}
+	order := c.Query("order", "newest")
+	if order != "newest" && order != "oldest" {
+		return respondError(c, fiber.StatusBadRequest, "validation_error", "order must be newest or oldest")
+	}
+	filter := app.Filter{Status: domain.Status(c.Query("status")), OldestFirst: order == "oldest"}
 	ctx := c.UserContext()
-	result, err := query(ctx, h.actor(ctx), app.Page{Number: number, Size: size})
+	result, err := h.queries.List(ctx, h.actor(ctx), filter, app.Page{Number: number, Size: size})
 	if err != nil {
 		return queryError(c, err)
 	}
@@ -72,6 +69,8 @@ func queryError(c *fiber.Ctx, err error) error {
 		return authorizationError(c, err, "Profile not allowed to consult these requests")
 	case errors.Is(err, app.ErrRequestNotFound):
 		return respondError(c, fiber.StatusNotFound, "not_found", "Request not found")
+	case errors.Is(err, app.ErrInvalidFilter):
+		return respondError(c, fiber.StatusBadRequest, "validation_error", "status must be pending_approval, approved or rejected")
 	case errors.Is(err, app.ErrInvalidPage):
 		return respondError(c, fiber.StatusBadRequest, "validation_error", "Provide a positive page and a page_size from 1 to 100")
 	default:

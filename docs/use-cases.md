@@ -515,8 +515,9 @@ Um administrador ativo pode reativar uma conta desativada por meio de `POST /use
 - O executor consulta somente solicitacoes em `approved`.
 - O perfil `admin` sozinho nao consulta solicitacoes.
 - Uma solicitacao que o usuario nao pode ver e tratada como inexistente.
-- A fila de aprovacao inclui as solicitacoes do proprio aprovador.
-- As filas listam da mais antiga para a mais nova e a listagem geral da mais nova para a mais antiga, com limite por pagina.
+- A listagem aceita filtro por status, que restringe o resultado sem ampliar o acesso.
+- As filas sao a listagem filtrada por status. A fila de aprovacao inclui as solicitacoes do proprio aprovador.
+- As filas listam da mais antiga para a mais nova (`order=oldest`) e a listagem geral da mais nova para a mais antiga, com limite por pagina.
 
 ## Proxima etapa do workflow financeiro
 

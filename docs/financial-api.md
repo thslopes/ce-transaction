@@ -44,12 +44,10 @@ O SQLite registra a decisao e a mudanca de status na mesma transacao. A transaca
 
 Todas as rotas de consulta exigem um token Bearer de um usuario ativo.
 
-| Rota | Perfil | Conteudo | Ordem |
-| --- | --- | --- | --- |
-| `GET /requests` | `requester`, `approver` ou `executor` | Solicitacoes visiveis ao usuario | Mais nova primeiro |
-| `GET /requests/{id}` | `requester`, `approver` ou `executor` | Uma solicitacao visivel ao usuario | |
-| `GET /queues/approval` | `approver` | Solicitacoes em `pending_approval` | Mais antiga primeiro |
-| `GET /queues/execution` | `executor` | Solicitacoes em `approved` | Mais antiga primeiro |
+| Rota | Perfil | Conteudo |
+| --- | --- | --- |
+| `GET /requests` | `requester`, `approver` ou `executor` | Solicitacoes visiveis ao usuario |
+| `GET /requests/{id}` | `requester`, `approver` ou `executor` | Uma solicitacao visivel ao usuario |
 
 A visibilidade soma os perfis do usuario:
 
@@ -58,7 +56,19 @@ A visibilidade soma os perfis do usuario:
 - `executor`: somente as solicitacoes em `approved`.
 - `admin` sozinho: nenhuma. A API retorna HTTP 403.
 
-A fila de aprovacao inclui as solicitacoes do proprio aprovador, que ele pode rejeitar, mas nao aprovar.
+### Filtro e ordenacao
+
+`GET /requests` aceita:
+
+- `status`: `pending_approval`, `approved` ou `rejected`. Sem o parametro, retorna todos os status visiveis.
+- `order`: `newest` (padrao) ou `oldest`, pela data de criacao.
+
+O filtro restringe a visibilidade e nunca amplia o acesso. Um executor que filtra por `pending_approval` recebe uma lista vazia. Valores desconhecidos retornam HTTP 400.
+
+As filas de trabalho usam a mesma rota:
+
+- Aprovacao: `GET /requests?status=pending_approval&order=oldest`. Inclui as solicitacoes do proprio aprovador, que ele pode rejeitar, mas nao aprovar.
+- Execucao: `GET /requests?status=approved&order=oldest`.
 
 Consultar uma solicitacao inexistente ou que o usuario nao pode ver retorna HTTP 404.
 

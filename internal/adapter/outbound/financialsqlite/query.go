@@ -7,7 +7,7 @@ import (
 	domain "ce-transactions/internal/domain/financial"
 )
 
-const visibleRequests = ` FROM financial_requests WHERE (? OR (? <> '' AND requester_id=?) OR (? <> '' AND status=?))`
+const visibleRequests = ` FROM financial_requests WHERE (? OR (? <> '' AND requester_id=?) OR (? <> '' AND status=?)) AND (? = '' OR status=?)`
 
 func (s *Store) GetRequest(ctx context.Context, id string) (domain.Request, bool, error) {
 	return scanRequest(s.db.QueryRowContext(ctx, `SELECT `+requestColumns+` FROM financial_requests WHERE id=?`, id))
@@ -15,7 +15,7 @@ func (s *Store) GetRequest(ctx context.Context, id string) (domain.Request, bool
 
 func (s *Store) ListRequests(ctx context.Context, query app.ListQuery) ([]domain.Request, int, error) {
 	v := query.Visibility
-	args := []any{v.All, v.OwnerID, v.OwnerID, v.Status, v.Status}
+	args := []any{v.All, v.OwnerID, v.OwnerID, v.Status, v.Status, query.Status, query.Status}
 	order := " ORDER BY created_at DESC, id DESC"
 	if query.OldestFirst {
 		order = " ORDER BY created_at ASC, id ASC"
