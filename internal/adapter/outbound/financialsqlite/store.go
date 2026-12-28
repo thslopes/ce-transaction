@@ -39,10 +39,15 @@ type transaction struct {
 
 const requestColumns = "id, requester_id, status, currency, created_at, amount_cents, beneficiary, description"
 
+// requestFields lists the scan destinations in requestColumns order.
+func requestFields(request *domain.Request) []any {
+	return []any{&request.ID, &request.RequesterID, &request.Status, &request.Currency, &request.CreatedAt,
+		&request.Details.AmountCents, &request.Details.Beneficiary, &request.Details.Description}
+}
+
 func scanRequest(row *sql.Row) (domain.Request, bool, error) {
 	var request domain.Request
-	err := row.Scan(&request.ID, &request.RequesterID, &request.Status, &request.Currency, &request.CreatedAt,
-		&request.Details.AmountCents, &request.Details.Beneficiary, &request.Details.Description)
+	err := row.Scan(requestFields(&request)...)
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.Request{}, false, nil
 	}

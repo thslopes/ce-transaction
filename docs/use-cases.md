@@ -8,7 +8,7 @@ Este documento detalha os principais casos de uso do MVP da aplicacao de aprovac
 
 A API implementa o bootstrap do primeiro administrador, UC-00 a UC-05, a consulta do proprio perfil e a reativacao de usuarios. As contas e os dados de validacao persistem no SQLite entre reinicios.
 
-UC-06 ja contempla criacao pela API, idempotencia e registro do evento de criacao. A API ja cobre o registro de aprovacao e rejeicao com autorizacao por perfil (UC-07 e UC-08). Telas, filas, notificacoes, despacho e relatorios ainda estao pendentes.
+UC-06 ja contempla criacao pela API, idempotencia e registro do evento de criacao. A API ja cobre o registro de aprovacao e rejeicao com autorizacao por perfil (UC-07 e UC-08), alem da consulta de solicitacoes e das filas de aprovacao e execucao (UC-11 e UC-12). Telas, notificacoes, despacho e relatorios ainda estao pendentes.
 
 ## Atores
 
@@ -508,15 +508,20 @@ Permitir visibilidade gerencial sobre volume, status e backlog do processo.
 
 Um administrador ativo pode reativar uma conta desativada por meio de `POST /users/{id}/reactivate`. A conta precisa ter pelo menos um perfil. A reativacao preserva os perfis e os dados da validacao anterior.
 
+## Consulta de solicitacoes
+
+- O solicitante consulta as proprias solicitacoes.
+- O aprovador consulta todas as solicitacoes, exceto em `draft`.
+- O executor consulta somente solicitacoes em `approved`.
+- O perfil `admin` sozinho nao consulta solicitacoes.
+- Uma solicitacao que o usuario nao pode ver e tratada como inexistente.
+- A listagem aceita filtro por status, que restringe o resultado sem ampliar o acesso.
+- As filas sao a listagem filtrada por status. A fila de aprovacao inclui as solicitacoes do proprio aprovador.
+- As filas listam da mais antiga para a mais nova (`order=oldest`) e a listagem geral da mais nova para a mais antiga, com limite por pagina.
+
 ## Proxima etapa do workflow financeiro
 
-Implementar a consulta de solicitacoes e as filas de trabalho dos aprovadores e executores. O despacho deve ocorrer somente apos uma aprovacao valida.
-
-Regras ja definidas para essa etapa:
-
-- O aprovador consulta todas as solicitacoes, exceto em `draft`.
-- O perfil `admin` sozinho nao consulta solicitacoes.
-- As filas listam da mais antiga para a mais nova e a listagem geral da mais nova para a mais antiga, com limite por pagina.
+Implementar o despacho para execucao (UC-10). O despacho deve ocorrer somente apos uma aprovacao valida.
 
 ## Documentacao complementar
 

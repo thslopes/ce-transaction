@@ -67,17 +67,21 @@ func run() error {
 		return err
 	}
 	requests := financial.NewService(store, time.Now, func() string { return "req_" + uuid.NewString() })
-	handler := financialhttp.New(requests, func(ctx context.Context) financial.Actor {
+	actor := func(ctx context.Context) financial.Actor {
 		if user := accesshttp.UserFromContext(ctx); user != nil {
 			return financial.Actor{ID: user.ID, Profiles: user.Profiles}
 		}
 		return financial.Actor{}
-	})
+	}
+	handler := financialhttp.New(requests, actor)
+	queries := financialhttp.NewQueryHandler(financial.NewQueries(store), actor)
 	router := fiber.New()
 	server := accesshttp.NewServer(router, service)
 	router.Post("/requests", server.RequireAuthentication, handler.Create)
 	router.Post("/requests/:id/approve", server.RequireAuthentication, handler.Approve)
 	router.Post("/requests/:id/reject", server.RequireAuthentication, handler.Reject)
+	router.Get("/requests", server.RequireAuthentication, queries.List)
+	router.Get("/requests/:id", server.RequireAuthentication, queries.Get)
 	return router.Listen("127.0.0.1:3000")
 }
 

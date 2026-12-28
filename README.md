@@ -20,7 +20,7 @@ A API de acesso em Go e Fiber ja pode ser executada localmente. Ela cobre o boot
 
 O SQLite preserva contas, perfis, status e dados de validacao entre reinicios. As senhas sao armazenadas como hashes PBKDF2-HMAC-SHA-256 com salt individual. A chave de assinatura e gerada a cada inicio, o que invalida sessoes e links de cadastro anteriores.
 
-Solicitantes podem criar pedidos em BRL com idempotencia, persistencia em SQLite e registro do evento de criacao. A API registra aprovacao ou rejeicao com controle por perfil. A fila de aprovacoes e o despacho para executores fazem parte do MVP planejado. A interface web, as notificacoes Firebase, os relatorios e a infraestrutura em GCP tambem estao pendentes.
+Solicitantes podem criar pedidos em BRL com idempotencia, persistencia em SQLite e registro do evento de criacao. A API registra aprovacao ou rejeicao com controle por perfil. A API permite consultar solicitacoes e as filas de aprovacao e execucao. O despacho para executores faz parte do MVP planejado. A interface web, as notificacoes Firebase, os relatorios e a infraestrutura em GCP tambem estao pendentes.
 
 ## Como executar localmente
 
@@ -207,7 +207,7 @@ Eventos minimos recomendados:
 - ExecutionDispatched
 - NotificationFailed
 
-A consulta de solicitacoes e as filas ainda nao foram implementadas. Quando forem, as filas devem listar da mais antiga para a mais nova e a listagem geral da mais nova para a mais antiga, ambas com limite por pagina.
+Na consulta de solicitacoes, as filas sao a listagem filtrada por status e listam da mais antiga para a mais nova e a listagem geral da mais nova para a mais antiga, ambas com limite por pagina.
 
 ## Notificacoes no MVP
 
@@ -248,7 +248,7 @@ Fallback recomendado para eventos criticos:
 | POST | `/users/{id}/deactivate` | Administrador |
 | POST | `/users/{id}/reactivate` | Administrador |
 
-O endpoint `POST /requests` cria solicitacoes financeiras e exige o perfil `requester` e uma chave de idempotencia. Os endpoints `POST /requests/{id}/approve` e `POST /requests/{id}/reject` exigem perfil `approver`. As proximas rotas devem permitir listar e consultar solicitacoes, despachar para execucao e consultar relatorios.
+O endpoint `POST /requests` cria solicitacoes financeiras e exige o perfil `requester` e uma chave de idempotencia. Os endpoints `POST /requests/{id}/approve` e `POST /requests/{id}/reject` exigem perfil `approver`. `GET /requests` e `GET /requests/{id}` consultam solicitacoes. A listagem aceita filtro por `status` e ordenacao por `order`, e atende as filas de trabalho. As proximas rotas devem permitir despachar para execucao e consultar relatorios.
 
 ## Telas Esperadas no MVP
 
