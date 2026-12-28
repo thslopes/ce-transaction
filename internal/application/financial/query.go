@@ -23,13 +23,14 @@ var (
 type Visibility struct {
 	All     bool
 	OwnerID string
-	Status  domain.Status
+	// Executable matches approved and executed requests.
+	Executable bool
 }
 
 func (v Visibility) allows(request domain.Request) bool {
 	return v.All ||
 		(v.OwnerID != "" && request.RequesterID == v.OwnerID) ||
-		(v.Status != "" && request.Status == v.Status)
+		(v.Executable && (request.Status == domain.Approved || request.Status == domain.Executed))
 }
 
 // Filter narrows a listing. It never widens what the actor is allowed to see.
@@ -83,7 +84,7 @@ func (a Actor) visibility() (Visibility, error) {
 		visibility.OwnerID = a.ID
 	}
 	if slices.Contains(a.Profiles, "executor") {
-		visibility.Status = domain.Approved
+		visibility.Executable = true
 	}
 	if visibility == (Visibility{}) {
 		return Visibility{}, ErrForbidden
@@ -113,7 +114,7 @@ func (q *Queries) List(ctx context.Context, actor Actor, filter Filter, page Pag
 		return RequestPage{}, err
 	}
 	switch filter.Status {
-	case "", domain.PendingApproval, domain.Approved, domain.Rejected:
+	case "", domain.PendingApproval, domain.Approved, domain.Rejected, domain.Executed:
 	default:
 		return RequestPage{}, ErrInvalidFilter
 	}

@@ -61,3 +61,33 @@ func TestDecisionTransition(t *testing.T) {
 		})
 	}
 }
+
+func TestExecutionTransition(t *testing.T) {
+	for _, tt := range []struct {
+		name     string
+		status   Status
+		executor string
+		own      Decision
+		want     Status
+		event    EventType
+		wantErr  error
+	}{
+		{"approved request", Approved, "executor", Decision{}, Executed, RequestExecuted, nil},
+		{"pending request", PendingApproval, "executor", Decision{}, "", "", ErrExecutionConflict},
+		{"rejected request", Rejected, "executor", Decision{}, "", "", ErrExecutionConflict},
+		{"already executed", Executed, "executor", Decision{}, "", "", ErrExecutionConflict},
+		{"own request", Approved, "owner", Decision{}, "", "", ErrSelfExecution},
+		{"approved by executor", Approved, "executor", Decision{Action: Approve}, "", "", ErrSelfExecution},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			request := Request{ID: "request", RequesterID: "owner", Status: tt.status}
+			execution, event, err := request.Execute(tt.executor, tt.own, "note", time.Time{})
+			if !errors.Is(err, tt.wantErr) {
+				t.Fatalf("got %v, want %v", err, tt.wantErr)
+			}
+			if execution.Status != tt.want || event.Type != tt.event {
+				t.Fatalf("got %+v, %+v", execution, event)
+			}
+		})
+	}
+}

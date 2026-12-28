@@ -70,7 +70,7 @@ func queryError(c *fiber.Ctx, err error) error {
 	case errors.Is(err, app.ErrRequestNotFound):
 		return respondError(c, fiber.StatusNotFound, "not_found", "Request not found")
 	case errors.Is(err, app.ErrInvalidFilter):
-		return respondError(c, fiber.StatusBadRequest, "validation_error", "status must be pending_approval, approved or rejected")
+		return respondError(c, fiber.StatusBadRequest, "validation_error", "status must be pending_approval, approved, rejected or executed")
 	case errors.Is(err, app.ErrInvalidPage):
 		return respondError(c, fiber.StatusBadRequest, "validation_error", "Provide a positive page and a page_size from 1 to 100")
 	default:

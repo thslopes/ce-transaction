@@ -15,6 +15,7 @@ import (
 type useCases interface {
 	Create(context.Context, app.Actor, app.CreateInput) (app.CreateResult, error)
 	Decide(context.Context, app.Actor, string, domain.Action, string) (domain.Decision, error)
+	Execute(context.Context, app.Actor, string, string) (domain.Execution, error)
 }
 
 type Handler struct {
@@ -118,6 +119,40 @@ func (h *Handler) decide(c *fiber.Ctx, action domain.Action) error {
 		return respondError(c, fiber.StatusInternalServerError, "internal_error", "Cannot record decision")
 	}
 	return c.JSON(decisionResponse(decision))
+}
+
+type executionResponse struct {
+	RequestID  string        `json:"request_id"`
+	ExecutorID string        `json:"executor_id"`
+	Note       string        `json:"note,omitempty"`
+	Status     domain.Status `json:"status"`
+	CreatedAt  time.Time     `json:"created_at"`
+}
+
+func (h *Handler) Execute(c *fiber.Ctx) error {
+	ctx := c.UserContext()
+	actor := h.actor(ctx)
+	if err := actor.AuthorizeExecution(); err != nil {
+		return authorizationError(c, err, "Executor profile required")
+	}
+	var body struct {
+		Note string `json:"note"`
+	}
+	if len(c.Body()) != 0 && (!c.Is("json") || c.BodyParser(&body) != nil) {
+		return respondError(c, fiber.StatusBadRequest, "invalid_request", "Request body must be JSON")
+	}
+	execution, err := h.useCases.Execute(ctx, actor, c.Params("id"), body.Note)
+	switch {
+	case errors.Is(err, app.ErrRequestNotFound):
+		return respondError(c, fiber.StatusNotFound, "not_found", "Request not found")
+	case errors.Is(err, domain.ErrSelfExecution):
+		return respondError(c, fiber.StatusForbidden, "forbidden", "Requesters and approvers cannot execute the same request")
+	case errors.Is(err, domain.ErrExecutionConflict):
+		return respondError(c, fiber.StatusConflict, "conflict", "Execution conflicts with a recorded execution or the request status")
+	case err != nil:
+		return respondError(c, fiber.StatusInternalServerError, "internal_error", "Cannot record execution")
+	}
+	return c.JSON(executionResponse(execution))
 }
 
 func authorizationError(c *fiber.Ctx, err error, forbiddenMessage string) error {

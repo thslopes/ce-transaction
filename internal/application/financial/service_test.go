@@ -15,6 +15,8 @@ type transactionStub struct {
 	decision domain.Decision
 	event    domain.Event
 	writes   int
+
+	execution domain.Execution
 }
 
 func (t *transactionStub) WithinTransaction(_ context.Context, run func(Transaction) error) error {
@@ -46,6 +48,15 @@ func (t *transactionStub) SetRequestStatus(_ context.Context, _ string, status d
 }
 func (t *transactionStub) AppendEvent(_ context.Context, event domain.Event) error {
 	t.event = event
+	t.writes++
+	return nil
+}
+
+func (t *transactionStub) FindExecution(context.Context, string) (domain.Execution, bool, error) {
+	return t.execution, t.execution.RequestID != "", nil
+}
+func (t *transactionStub) InsertExecution(_ context.Context, e domain.Execution) error {
+	t.execution = e
 	t.writes++
 	return nil
 }
@@ -137,6 +148,55 @@ func TestDecide(t *testing.T) {
 				}
 			} else if stub.writes != 0 {
 				t.Fatalf("expected no writes, got %d", stub.writes)
+			}
+		})
+	}
+}
+
+func TestExecute(t *testing.T) {
+	actor := Actor{"executor", []string{"executor"}}
+	approved := domain.Request{ID: "request", RequesterID: "owner", Status: domain.Approved}
+	executed := approved
+	executed.Status = domain.Executed
+	own := approved
+	own.RequesterID = actor.ID
+	recorded := domain.Execution{RequestID: "request", ExecutorID: actor.ID, Note: "paid", Status: domain.Executed}
+	other := recorded
+	other.ExecutorID = "other"
+	approval := domain.Decision{RequestID: "request", Action: domain.Approve}
+	for _, tt := range []struct {
+		name     string
+		actor    Actor
+		request  domain.Request
+		decision domain.Decision
+		previous domain.Execution
+		note     string
+		want     domain.Status
+		writes   int
+		wantErr  error
+	}{
+		{"requires authentication", Actor{}, approved, domain.Decision{}, domain.Execution{}, "", "", 0, ErrUnauthenticated},
+		{"requires executor profile", Actor{"approver", []string{"approver"}}, approved, domain.Decision{}, domain.Execution{}, "", "", 0, ErrForbidden},
+		{"missing request", actor, domain.Request{}, domain.Decision{}, domain.Execution{}, "", "", 0, ErrRequestNotFound},
+		{"marks as executed", actor, approved, domain.Decision{}, domain.Execution{}, " paid ", domain.Executed, 3, nil},
+		{"replays own execution", actor, executed, domain.Decision{}, recorded, "paid", domain.Executed, 0, nil},
+		{"changed note conflicts", actor, executed, domain.Decision{}, recorded, "other", "", 0, domain.ErrExecutionConflict},
+		{"another executor conflicts", actor, executed, domain.Decision{}, other, "paid", "", 0, domain.ErrExecutionConflict},
+		{"blocks own request", actor, own, domain.Decision{}, domain.Execution{}, "", "", 0, domain.ErrSelfExecution},
+		{"blocks request they approved", actor, approved, approval, domain.Execution{}, "", "", 0, domain.ErrSelfExecution},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			stub := &transactionStub{request: tt.request, decision: tt.decision, execution: tt.previous}
+			service := NewService(stub, func() time.Time { return time.Unix(1, 0) }, func() string { return "new" })
+			execution, err := service.Execute(t.Context(), tt.actor, "request", tt.note)
+			if !errors.Is(err, tt.wantErr) {
+				t.Fatalf("got %v, want %v", err, tt.wantErr)
+			}
+			if execution.Status != tt.want || stub.writes != tt.writes {
+				t.Fatalf("got %+v with %d writes", execution, stub.writes)
+			}
+			if tt.writes > 0 && (execution.Note != "paid" || stub.event.Type != domain.RequestExecuted || stub.request.Status != domain.Executed) {
+				t.Fatalf("unexpected writes: %+v", stub)
 			}
 		})
 	}

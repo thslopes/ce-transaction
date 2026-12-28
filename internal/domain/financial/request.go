@@ -15,6 +15,7 @@ const (
 	PendingApproval Status = "pending_approval"
 	Approved        Status = "approved"
 	Rejected        Status = "rejected"
+	Executed        Status = "executed"
 
 	Approve Action = "approve"
 	Reject  Action = "reject"
@@ -22,12 +23,15 @@ const (
 	RequestCreated   EventType = "RequestCreated"
 	ApprovalGranted  EventType = "ApprovalGranted"
 	ApprovalRejected EventType = "ApprovalRejected"
+	RequestExecuted  EventType = "RequestExecuted"
 )
 
 var (
-	ErrInvalidDetails   = errors.New("invalid financial request details")
-	ErrDecisionConflict = errors.New("decision conflicts with a recorded decision or the request status")
-	ErrSelfApproval     = errors.New("requester cannot approve their own request")
+	ErrInvalidDetails    = errors.New("invalid financial request details")
+	ErrDecisionConflict  = errors.New("decision conflicts with a recorded decision or the request status")
+	ErrSelfApproval      = errors.New("requester cannot approve their own request")
+	ErrSelfExecution     = errors.New("requester or approver cannot execute the request")
+	ErrExecutionConflict = errors.New("execution conflicts with a recorded execution or the request status")
 )
 
 type Details struct {
@@ -50,6 +54,14 @@ type Decision struct {
 	ApproverID string
 	Action     Action
 	Reason     string
+	Status     Status
+	CreatedAt  time.Time
+}
+
+type Execution struct {
+	RequestID  string
+	ExecutorID string
+	Note       string
 	Status     Status
 	CreatedAt  time.Time
 }
@@ -94,4 +106,18 @@ func (r Request) Decide(actorID string, action Action, reason string, now time.T
 		return Decision{}, Event{}, ErrDecisionConflict
 	}
 	return decision, event, nil
+}
+
+// Execute marks an approved request as executed. own is the executor's decision on
+// this request, or the zero value when they made none.
+func (r Request) Execute(executorID string, own Decision, note string, now time.Time) (Execution, Event, error) {
+	if executorID == r.RequesterID || own.Action == Approve {
+		return Execution{}, Event{}, ErrSelfExecution
+	}
+	if r.Status != Approved {
+		return Execution{}, Event{}, ErrExecutionConflict
+	}
+	execution := Execution{RequestID: r.ID, ExecutorID: executorID, Note: note, Status: Executed, CreatedAt: now}
+	event := Event{RequestID: r.ID, Type: RequestExecuted, ActorID: executorID, CreatedAt: now}
+	return execution, event, nil
 }

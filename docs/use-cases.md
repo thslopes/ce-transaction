@@ -8,7 +8,7 @@ Este documento detalha os principais casos de uso do MVP da aplicacao de aprovac
 
 A API implementa o bootstrap do primeiro administrador, UC-00 a UC-05, a consulta do proprio perfil e a reativacao de usuarios. As contas e os dados de validacao persistem no SQLite entre reinicios.
 
-UC-06 ja contempla criacao pela API, idempotencia e registro do evento de criacao. A API ja cobre o registro de aprovacao e rejeicao com autorizacao por perfil (UC-07 e UC-08), alem da consulta de solicitacoes e das filas de aprovacao e execucao (UC-11 e UC-12). Telas, notificacoes, despacho e relatorios ainda estao pendentes.
+UC-06 ja contempla criacao pela API, idempotencia e registro do evento de criacao. A API ja cobre o registro de aprovacao e rejeicao com autorizacao por perfil (UC-07 e UC-08), alem da consulta de solicitacoes e das filas de aprovacao e execucao (UC-11 e UC-12). O executor marca solicitacoes aprovadas como executadas (UC-10). Telas, notificacoes e relatorios ainda estao pendentes.
 
 ## Atores
 
@@ -377,40 +377,45 @@ Permitir que um aprovador rejeite uma solicitacao dentro de sua responsabilidade
 - Rejeicao valida move para `rejected`.
 - Solicitacao rejeitada nao aceita nova aprovacao.
 
-## UC-10 Enviar Solicitacao Aprovada para Execucao
+## UC-10 Marcar Solicitacao como Executada
 
 ### Objetivo
 
-Permitir que uma solicitacao totalmente aprovada seja encaminhada ao grupo executor.
+Permitir que o executor registre que uma solicitacao aprovada foi executada.
 
 ### Ator principal
 
-- Sistema
 - Executor
 
 ### Pre-condicoes
 
+- O usuario esta autenticado e possui perfil de executor.
 - A solicitacao esta com status `approved`.
+- O executor nao criou nem aprovou a solicitacao.
 
 ### Fluxo principal
 
-1. O sistema identifica que a solicitacao esta pronta para execucao.
-2. O sistema a disponibiliza na fila de execucao.
-3. O sistema registra evento de despacho.
-4. O sistema prepara notificacao para executores elegiveis.
+1. O executor acessa a lista de solicitacoes aprovadas.
+2. O executor marca uma solicitacao como executada, com observacao opcional.
+3. O sistema valida perfil, autoria, aprovacao e estado.
+4. O sistema altera o status para `executed`.
+5. O sistema registra quem executou, quando e o evento `RequestExecuted`.
 
 ### Fluxos alternativos
 
-- Se a solicitacao nao estiver `approved`, ela nao vai para a fila de execucao.
+- Se o executor criou ou aprovou a solicitacao, a acao e negada.
+- Se a solicitacao nao estiver `approved`, a acao e rejeitada.
+- Se o mesmo executor repetir o envio, o sistema retorna o registro original.
 
 ### Resultado esperado
 
-- Apenas solicitacoes totalmente aprovadas aparecem para execucao.
+- Solicitacao executada uma unica vez, com auditoria.
 
 ### Testes minimos derivados
 
-- Solicitacao aprovada entra na fila de execucao.
-- Solicitacao nao aprovada nao entra na fila de execucao.
+- Solicitacao aprovada passa para `executed`.
+- Solicitacao nao aprovada nao e executada.
+- Quem criou ou aprovou nao consegue executar.
 
 ## UC-11 Consultar Fila de Aprovacao
 
@@ -512,16 +517,12 @@ Um administrador ativo pode reativar uma conta desativada por meio de `POST /use
 
 - O solicitante consulta as proprias solicitacoes.
 - O aprovador consulta todas as solicitacoes, exceto em `draft`.
-- O executor consulta somente solicitacoes em `approved`.
+- O executor consulta somente solicitacoes em `approved` e `executed`.
 - O perfil `admin` sozinho nao consulta solicitacoes.
 - Uma solicitacao que o usuario nao pode ver e tratada como inexistente.
 - A listagem aceita filtro por status, que restringe o resultado sem ampliar o acesso.
 - As filas sao a listagem filtrada por status. A fila de aprovacao inclui as solicitacoes do proprio aprovador.
 - As filas listam da mais antiga para a mais nova (`order=oldest`) e a listagem geral da mais nova para a mais antiga, com limite por pagina.
-
-## Proxima etapa do workflow financeiro
-
-Implementar o despacho para execucao (UC-10). O despacho deve ocorrer somente apos uma aprovacao valida.
 
 ## Documentacao complementar
 
