@@ -18,7 +18,7 @@ A primeira criacao retorna HTTP 201 com `id`, `requester_id`, `status` (`pending
 
 O mesmo solicitante pode reenviar os mesmos dados com a mesma chave e receber a solicitacao original com HTTP 200. Reutilizar a chave com dados diferentes retorna HTTP 409. As chaves persistem entre reinicios. A API retorna HTTP 400 para dados invalidos, 401 para falha de autenticacao e 403 para usuarios sem o perfil exigido.
 
-As notificacoes e o despacho permanecem planejados.
+As notificacoes permanecem planejadas.
 
 ## Aprovar ou rejeitar solicitacao
 
@@ -40,6 +40,24 @@ A resposta HTTP 200 inclui `request_id`, `approver_id`, `action`, `status`, `cre
 
 O SQLite registra a decisao e a mudanca de status na mesma transacao. A transacao tambem grava o evento `ApprovalGranted` ou `ApprovalRejected`.
 
+## Marcar como executada
+
+`POST /requests/{id}/execute` exige um usuario ativo com o perfil `executor`. A observacao e opcional e, quando informada, vai em JSON.
+
+```json
+{
+  "note": "Pago por transferencia"
+}
+```
+
+A solicitacao precisa estar em `approved` e passa para `executed`. A resposta HTTP 200 inclui `request_id`, `executor_id`, `status`, `created_at` e `note` quando informada.
+
+Quem criou ou aprovou a solicitacao nao pode executa-la. A API retorna HTTP 403.
+
+Cada solicitacao e executada uma unica vez. Se o mesmo executor repetir o envio com a mesma observacao, recebe o registro original. Outro executor, outra observacao ou uma solicitacao que nao esta em `approved` retornam HTTP 409. Uma solicitacao inexistente retorna HTTP 404.
+
+O SQLite grava a execucao, a mudanca de status e o evento `RequestExecuted` na mesma transacao.
+
 ## Consultar solicitacoes
 
 Todas as rotas de consulta exigem um token Bearer de um usuario ativo.
@@ -53,14 +71,14 @@ A visibilidade soma os perfis do usuario:
 
 - `requester`: as proprias solicitacoes.
 - `approver`: todas as solicitacoes, exceto em `draft`. Esse status ainda nao existe.
-- `executor`: somente as solicitacoes em `approved`.
+- `executor`: somente as solicitacoes em `approved` e `executed`.
 - `admin` sozinho: nenhuma. A API retorna HTTP 403.
 
 ### Filtro e ordenacao
 
 `GET /requests` aceita:
 
-- `status`: `pending_approval`, `approved` ou `rejected`. Sem o parametro, retorna todos os status visiveis.
+- `status`: `pending_approval`, `approved`, `rejected` ou `executed`. Sem o parametro, retorna todos os status visiveis.
 - `order`: `newest` (padrao) ou `oldest`, pela data de criacao.
 
 O filtro restringe a visibilidade e nunca amplia o acesso. Um executor que filtra por `pending_approval` recebe uma lista vazia. Valores desconhecidos retornam HTTP 400.

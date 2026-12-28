@@ -28,4 +28,10 @@ CREATE TABLE IF NOT EXISTS financial_request_decisions (
  resulting_status TEXT NOT NULL,
  created_at DATETIME NOT NULL,
  PRIMARY KEY (request_id, actor_id)
+);
+CREATE TABLE IF NOT EXISTS financial_request_executions (
+ request_id TEXT PRIMARY KEY NOT NULL,
+ executor_id TEXT NOT NULL,
+ note TEXT NOT NULL,
+ created_at DATETIME NOT NULL
 );`

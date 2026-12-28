@@ -27,12 +27,17 @@ func (s useCaseStub) Decide(context.Context, app.Actor, string, domain.Action, s
 	return s.decision, s.err
 }
 
+func (s useCaseStub) Execute(context.Context, app.Actor, string, string) (domain.Execution, error) {
+	return domain.Execution{RequestID: "req_1", ExecutorID: "executor", Status: domain.Executed}, s.err
+}
+
 func TestHTTPContract(t *testing.T) {
 	requester := app.Actor{ID: "requester", Profiles: []string{"requester"}}
 	approver := app.Actor{ID: "approver", Profiles: []string{"approver"}}
 	createdAt := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 	request := domain.Request{ID: "req_1", RequesterID: requester.ID, Status: domain.PendingApproval, Currency: "BRL", CreatedAt: createdAt, Details: domain.Details{AmountCents: 100, Beneficiary: "Vendor", Description: "Invoice"}}
 	decision := domain.Decision{RequestID: request.ID, ApproverID: approver.ID, Action: domain.Reject, Status: domain.Rejected, CreatedAt: createdAt}
+	executor := app.Actor{ID: "executor", Profiles: []string{"executor"}}
 	const payload = `{"amount_cents":100,"beneficiary":"Vendor","description":"Invoice"}`
 	for _, tt := range []struct {
 		name, path, body, key string
@@ -54,6 +59,13 @@ func TestHTTPContract(t *testing.T) {
 			fields: map[string]any{"request_id": "req_1", "approver_id": "approver", "action": "reject", "status": "rejected", "created_at": createdAt.Format(time.RFC3339)}},
 		{name: "missing financial request", path: "/requests/req_1/approve", actor: approver, useCases: useCaseStub{err: app.ErrRequestNotFound}, status: 404, code: "not_found"},
 		{name: "self approval", path: "/requests/req_1/approve", actor: approver, useCases: useCaseStub{err: domain.ErrSelfApproval}, status: 403, code: "forbidden"},
+		{name: "execute without note", path: "/requests/req_1/execute", actor: executor, status: 200,
+			fields: map[string]any{"request_id": "req_1", "executor_id": "executor", "status": "executed", "created_at": "0001-01-01T00:00:00Z"}},
+		{name: "execute requires executor", path: "/requests/req_1/execute", actor: approver, status: 403, code: "forbidden"},
+		{name: "execute invalid JSON", path: "/requests/req_1/execute", body: "{", actor: executor, status: 400, code: "invalid_request"},
+		{name: "execute missing request", path: "/requests/req_1/execute", actor: executor, useCases: useCaseStub{err: app.ErrRequestNotFound}, status: 404, code: "not_found"},
+		{name: "self execution", path: "/requests/req_1/execute", actor: executor, useCases: useCaseStub{err: domain.ErrSelfExecution}, status: 403, code: "forbidden"},
+		{name: "execution conflict", path: "/requests/req_1/execute", actor: executor, useCases: useCaseStub{err: domain.ErrExecutionConflict}, status: 409, code: "conflict"},
 		{name: "decision conflict", path: "/requests/req_1/approve", actor: approver, useCases: useCaseStub{err: domain.ErrDecisionConflict}, status: 409, code: "conflict"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -62,6 +74,7 @@ func TestHTTPContract(t *testing.T) {
 			router.Post("/requests", handler.Create)
 			router.Post("/requests/:id/approve", handler.Approve)
 			router.Post("/requests/:id/reject", handler.Reject)
+			router.Post("/requests/:id/execute", handler.Execute)
 			req := httptest.NewRequest("POST", tt.path, strings.NewReader(tt.body))
 			req.Header.Set("Content-Type", "application/json")
 			req.Header.Set("Idempotency-Key", tt.key)

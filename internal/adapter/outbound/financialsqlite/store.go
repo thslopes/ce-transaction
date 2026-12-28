@@ -99,3 +99,20 @@ func (t transaction) AppendEvent(ctx context.Context, event domain.Event) error 
  VALUES (?,?,?,?)`, event.RequestID, event.Type, event.ActorID, event.CreatedAt)
 	return err
 }
+
+func (t transaction) FindExecution(ctx context.Context, requestID string) (domain.Execution, bool, error) {
+	execution := domain.Execution{RequestID: requestID, Status: domain.Executed}
+	err := t.tx.QueryRowContext(ctx, `SELECT executor_id,note,created_at FROM financial_request_executions WHERE request_id=?`, requestID).
+		Scan(&execution.ExecutorID, &execution.Note, &execution.CreatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return domain.Execution{}, false, nil
+	}
+	return execution, err == nil, err
+}
+
+func (t transaction) InsertExecution(ctx context.Context, e domain.Execution) error {
+	_, err := t.tx.ExecContext(ctx, `
+ INSERT INTO financial_request_executions (request_id,executor_id,note,created_at)
+ VALUES (?,?,?,?)`, e.RequestID, e.ExecutorID, e.Note, e.CreatedAt)
+	return err
+}

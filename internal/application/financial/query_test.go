@@ -48,6 +48,7 @@ func TestGet(t *testing.T) {
 		{"requester sees own request", actorWith("requester"), ownPending, nil, nil},
 		{"requester cannot see others", actorWith("requester"), foreignPending, nil, ErrRequestNotFound},
 		{"executor sees approved", actorWith("executor"), foreignApproved, nil, nil},
+		{"executor sees executed", actorWith("executor"), domain.Request{ID: "request", RequesterID: "other", Status: domain.Executed}, nil, nil},
 		{"executor cannot see pending", actorWith("executor"), foreignPending, nil, ErrRequestNotFound},
 		{"profiles are combined", actorWith("requester", "executor"), ownPending, nil, nil},
 		{"missing request", actorWith("approver"), domain.Request{}, nil, ErrRequestNotFound},
@@ -71,7 +72,7 @@ func TestList(t *testing.T) {
 	pending := Filter{Status: domain.PendingApproval, OldestFirst: true}
 	all := Visibility{All: true}
 	own := Visibility{OwnerID: "user"}
-	approved := Visibility{Status: domain.Approved}
+	executable := Visibility{Executable: true}
 	for _, tt := range []struct {
 		name    string
 		actor   Actor
@@ -82,11 +83,11 @@ func TestList(t *testing.T) {
 	}{
 		{"approver lists all newest first", actorWith("approver"), Filter{}, first, ListQuery{Visibility: all, Limit: 20}, nil},
 		{"requester lists own", actorWith("requester"), Filter{}, Page{3, 10}, ListQuery{Visibility: own, Limit: 10, Offset: 20}, nil},
-		{"executor lists approved", actorWith("executor"), Filter{}, first, ListQuery{Visibility: approved, Limit: 20}, nil},
+		{"executor lists approved", actorWith("executor"), Filter{}, first, ListQuery{Visibility: executable, Limit: 20}, nil},
 		{"filter keeps approver visibility", actorWith("approver"), pending, first,
 			ListQuery{Visibility: all, Status: domain.PendingApproval, OldestFirst: true, Limit: 20}, nil},
 		{"filter does not widen executor visibility", actorWith("executor"), pending, first,
-			ListQuery{Visibility: approved, Status: domain.PendingApproval, OldestFirst: true, Limit: 20}, nil},
+			ListQuery{Visibility: executable, Status: domain.PendingApproval, OldestFirst: true, Limit: 20}, nil},
 		{"rejected filter", actorWith("requester"), Filter{Status: domain.Rejected}, first,
 			ListQuery{Visibility: own, Status: domain.Rejected, Limit: 20}, nil},
 		{"requires authentication", Actor{}, Filter{}, first, ListQuery{}, ErrUnauthenticated},

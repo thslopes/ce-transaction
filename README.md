@@ -12,7 +12,7 @@ O fluxo de negocio envolve tres grupos principais:
 
 O sistema tambem possui um perfil administrativo para gerenciar o ciclo de acesso dos usuarios.
 
-No MVP, a aplicacao nao executa a transacao financeira em si. Ela recebe a solicitacao, conduz o fluxo de aprovacao, registra auditoria, notifica os envolvidos e despacha a solicitacao aprovada para o grupo executor.
+No MVP, a aplicacao nao executa a transacao financeira em si. Ela recebe a solicitacao, conduz o fluxo de aprovacao, registra auditoria, notifica os envolvidos e registra quando o executor marca a solicitacao aprovada como executada.
 
 ## Estado atual
 
@@ -20,7 +20,7 @@ A API de acesso em Go e Fiber ja pode ser executada localmente. Ela cobre o boot
 
 O SQLite preserva contas, perfis, status e dados de validacao entre reinicios. As senhas sao armazenadas como hashes PBKDF2-HMAC-SHA-256 com salt individual. A chave de assinatura e gerada a cada inicio, o que invalida sessoes e links de cadastro anteriores.
 
-Solicitantes podem criar pedidos em BRL com idempotencia, persistencia em SQLite e registro do evento de criacao. A API registra aprovacao ou rejeicao com controle por perfil. A API permite consultar solicitacoes e as filas de aprovacao e execucao. O despacho para executores faz parte do MVP planejado. A interface web, as notificacoes Firebase, os relatorios e a infraestrutura em GCP tambem estao pendentes.
+Solicitantes podem criar pedidos em BRL com idempotencia, persistencia em SQLite e registro do evento de criacao. A API registra aprovacao ou rejeicao com controle por perfil. A API permite consultar solicitacoes e as filas de aprovacao e execucao. O executor marca solicitacoes aprovadas como executadas. A interface web, as notificacoes Firebase, os relatorios e a infraestrutura em GCP tambem estao pendentes.
 
 ## Como executar localmente
 
@@ -78,7 +78,7 @@ Incluido no MVP:
 - criacao de solicitacoes financeiras
 - fluxo de aprovacao
 - rejeicao de solicitacoes
-- despacho para executores apos aprovacao
+- marcacao de execucao pelo executor apos aprovacao
 - notificacoes web com Firebase
 - endpoints de relatorio de status e operacao
 - auditoria de eventos do processo
@@ -127,7 +127,7 @@ Alternativa caso o sistema precise cedo de consultas relacionais mais fortes, jo
 2. A solicitacao entra no estado de pendente de aprovacao.
 3. Os aprovadores analisam a solicitacao.
 4. Quando a regra de aprovacao e satisfeita, a solicitacao muda para aprovada.
-5. A aplicacao despacha a solicitacao para o grupo executor.
+5. Um executor acessa as solicitacoes aprovadas e marca cada uma como executada.
 6. O sistema envia notificacoes web ao longo do processo.
 7. Todos os eventos relevantes ficam registrados para auditoria e relatorios.
 
@@ -180,12 +180,13 @@ Nao pode:
 Pode:
 
 - consultar solicitacoes totalmente aprovadas
-- receber solicitacoes despachadas para execucao
-- atualizar o andamento operacional, se esse recurso entrar no MVP
+- consultar solicitacoes executadas
+- marcar solicitacoes aprovadas como executadas
 
 Nao pode:
 
 - aprovar ou rejeitar solicitacoes
+- executar solicitacoes que criou ou aprovou
 
 ## Modelo de Workflow
 
@@ -195,7 +196,7 @@ Estados minimos recomendados:
 - pending_approval
 - approved
 - rejected
-- dispatched
+- executed
 - cancelled
 
 Eventos minimos recomendados:
@@ -204,7 +205,7 @@ Eventos minimos recomendados:
 - ApprovalRequested
 - ApprovalGranted
 - ApprovalRejected
-- ExecutionDispatched
+- RequestExecuted
 - NotificationFailed
 
 Na consulta de solicitacoes, as filas sao a listagem filtrada por status e listam da mais antiga para a mais nova e a listagem geral da mais nova para a mais antiga, ambas com limite por pagina.
@@ -227,7 +228,7 @@ Exemplos de eventos de notificacao:
 - solicitacao aguardando aprovacao
 - solicitacao aprovada
 - solicitacao rejeitada
-- solicitacao enviada para execucao
+- solicitacao executada
 
 As decisoes de aprovar ou rejeitar devem ocorrer em fluxo autenticado da aplicacao, nao diretamente na notificacao.
 
@@ -248,7 +249,7 @@ Fallback recomendado para eventos criticos:
 | POST | `/users/{id}/deactivate` | Administrador |
 | POST | `/users/{id}/reactivate` | Administrador |
 
-O endpoint `POST /requests` cria solicitacoes financeiras e exige o perfil `requester` e uma chave de idempotencia. Os endpoints `POST /requests/{id}/approve` e `POST /requests/{id}/reject` exigem perfil `approver`. `GET /requests` e `GET /requests/{id}` consultam solicitacoes. A listagem aceita filtro por `status` e ordenacao por `order`, e atende as filas de trabalho. As proximas rotas devem permitir despachar para execucao e consultar relatorios.
+O endpoint `POST /requests` cria solicitacoes financeiras e exige o perfil `requester` e uma chave de idempotencia. Os endpoints `POST /requests/{id}/approve` e `POST /requests/{id}/reject` exigem perfil `approver`. `GET /requests` e `GET /requests/{id}` consultam solicitacoes. A listagem aceita filtro por `status` e ordenacao por `order`, e atende as filas de trabalho. `POST /requests/{id}/execute` exige o perfil `executor` e marca uma solicitacao aprovada como executada. As proximas rotas devem permitir consultar relatorios.
 
 ## Telas Esperadas no MVP
 
@@ -275,7 +276,7 @@ Resumo funcional por tela:
 - Listagem: permitir filtro por status, periodo, solicitante e responsavel.
 - Detalhe: mostrar historico, aprovacoes, auditoria e dados completos da solicitacao.
 - Fila de aprovacoes: destacar itens pendentes de decisao.
-- Fila de execucao: mostrar apenas itens totalmente aprovados e prontos para despacho ou acompanhamento operacional.
+- Fila de execucao: mostrar apenas itens totalmente aprovados e prontos para serem marcados como executados.
 - Relatorios: consolidar volume, tempo medio, pendencias e backlog.
 - Preferencias de notificacao: permitir controle de permissao, dispositivo e fallback de notificacao.
 
@@ -322,7 +323,7 @@ A solucao deve ser validada com foco em:
 - transicoes corretas de estado
 - prevencao de duplicidade
 - autorizacao por papel
-- despacho apenas apos aprovacao
+- execucao apenas apos aprovacao
 - retentativas em falhas de notificacao
 - rastreabilidade completa para auditoria
 
@@ -365,9 +366,7 @@ A solucao deve ser validada com foco em:
 
 ## Proximos Passos
 
-1. Implementar consulta de detalhes e filas de aprovacao e execucao.
-2. Definir e implementar o despacho apos aprovacao.
-3. Detalhar a arquitetura GCP para despacho, notificacoes e relatorios.
+1. Detalhar a arquitetura GCP para notificacoes e relatorios.
 
 ## Documentacao complementar
 
